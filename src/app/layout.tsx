@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
+import { connection } from "next/server";
 import "./globals.css";
 import { I18nProvider } from "@/i18n";
 
@@ -105,10 +106,13 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
+  await connection();
   const cookieValue = (await cookies()).get("NEXT_LOCALE")?.value ?? null;
   const cookieLocale = cookieValue === "en" || cookieValue === "pt" ? cookieValue : null;
   const host = (await headers()).get("host") ?? "";
   const initialLocale = cookieLocale ?? (host.includes(".br") ? "pt" : "en");
+  
+
 
   return (
     <html lang={initialLocale}>
