@@ -60,16 +60,17 @@ function parseWhois(raw: string): WhoisResult {
   const createdDate = extractField(lines, ["creation date", "created"]);
   const updatedDate = extractField(lines, ["updated date", "last modified"]);
   const expiryDate = extractField(lines, ["expiry date", "registry expiry date", "expires"]);
-  const status = extractMultiField(lines, ["status"]);
+  const status = extractMultiField(lines, ["domain status", "status"]);
 
-  const nameservers = extractMultiField(lines, ["nameserver", "ns"]).map(
+  const nameservers = extractMultiField(lines, ["name server", "nameserver", "nserver"]).map(
     (n) => n.replace(/^NS:\s*/i, "")
   );
 
   const registrant = extractField(lines, [
     "registrant name",
-    "name:",
+    "registrant organization",
     "org name",
+    "organization",
   ]);
 
   return {
@@ -86,10 +87,17 @@ function parseWhois(raw: string): WhoisResult {
 
 function extractField(lines: string[], fields: string[]): string | null {
   for (const line of lines) {
+    const lowerLine = line.toLowerCase();
     for (const field of fields) {
-      if (line.toLowerCase().startsWith(`${field}:`) || line.toLowerCase().startsWith(`${field} `)) {
-        const value = line.split(/[:\s]+/, 2).slice(1).join(" ").trim();
-        if (value && value !== "not defined") return value;
+      const fieldLower = field.toLowerCase();
+      // Match "field: value" — field must be followed by colon
+      const prefix = fieldLower + ":";
+      if (lowerLine.startsWith(prefix)) {
+        const colonIdx = line.indexOf(":");
+        if (colonIdx > 0) {
+          const value = line.substring(colonIdx + 1).trim();
+          if (value && value !== "not defined") return value;
+        }
       }
     }
   }
@@ -99,10 +107,16 @@ function extractField(lines: string[], fields: string[]): string | null {
 function extractMultiField(lines: string[], fields: string[]): string[] {
   const results: string[] = [];
   for (const line of lines) {
+    const lowerLine = line.toLowerCase();
     for (const field of fields) {
-      if (line.toLowerCase().startsWith(`${field}:`) || line.toLowerCase().startsWith(`${field} `)) {
-        const value = line.split(/[:\s]+/, 2).slice(1).join(" ").trim();
-        if (value && value !== "not defined") results.push(value);
+      const fieldLower = field.toLowerCase();
+      const prefix = fieldLower + ":";
+      if (lowerLine.startsWith(prefix)) {
+        const colonIdx = line.indexOf(":");
+        if (colonIdx > 0) {
+          const value = line.substring(colonIdx + 1).trim();
+          if (value && value !== "not defined") results.push(value);
+        }
       }
     }
   }
