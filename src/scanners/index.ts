@@ -155,7 +155,7 @@ export async function runScan(
   await Promise.all(
     tasks.filter(t =>
       ["dns", "whois", "ssl", "http", "ports", "subdomains", "ctLogs",
-       "securityTxt", "robotsTxt", "dnssec", "emailSecurity", "asnLookup"].includes(t.name)
+       "securityTxt", "robotsTxt", "dnssec", "emailSecurity", "asnLookup", "ipGeo"].includes(t.name)
     ).map(async ({ name, fn }) => {
       onProgress?.(name, "running");
       try {
