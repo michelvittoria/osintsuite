@@ -153,7 +153,28 @@ export interface EmailHarvestResult {
   sources: { whois: string[]; txt: string[]; other: string[] };
 }
 
-export type TargetType = "domain" | "ip";
+export interface EmailValidationResult {
+  email: string;
+  valid: boolean;
+  syntaxValid: boolean;
+  deliverable: boolean;
+  disposable: boolean;
+  role: boolean;
+  mx: { priority: number; exchange: string }[];
+  domain: string;
+  localPart: string;
+  suggestions: string[];
+}
+
+export interface BreachResult {
+  email: string;
+  breached: boolean;
+  breaches: { name: string; count: number; description?: string }[];
+  totalBreaches: number;
+  checked: boolean;
+}
+
+export type TargetType = "domain" | "ip" | "email";
 
 export interface ScanResult {
   domain: string;
@@ -181,6 +202,8 @@ export interface ScanResult {
     wayback?: WaybackResult | null;
     axfr?: AxfrResult | null;
     emailHarvest?: EmailHarvestResult | null;
+    emailValidation?: EmailValidationResult | null;
+    breachCheck?: BreachResult | null;
   };
   errors: Record<string, string>;
 }

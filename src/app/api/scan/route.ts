@@ -30,7 +30,12 @@ export async function POST(req: NextRequest) {
   }
 
   const targetType = detected.type;
-  const value = detected.type === "ip" ? detected.ip : detected.domain;
+  const value =
+    detected.type === "ip"
+      ? detected.ip
+      : detected.type === "email"
+        ? detected.email
+        : detected.domain;
 
   const cached = await getCachedResult(targetType, value);
   if (cached) {
@@ -47,10 +52,16 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  // SSRF guard: for domains, resolve and block private IPs. For direct IPs,
-  // validateIp already rejected private ranges during detection.
+  // SSRF guard: for domains, resolve and block private IPs. For emails, guard
+  // the domain part. For direct IPs, validateIp already rejected private ranges.
   if (targetType === "domain") {
     const guard = await resolveAndGuard(value);
+    if (!guard.safe) {
+      return NextResponse.json({ error: guard.error }, { status: 400 });
+    }
+  } else if (targetType === "email") {
+    const domain = value.split("@")[1];
+    const guard = await resolveAndGuard(domain);
     if (!guard.safe) {
       return NextResponse.json({ error: guard.error }, { status: 400 });
     }

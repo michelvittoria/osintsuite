@@ -19,6 +19,8 @@ import { scanTraceroute } from "./traceroute";
 import { scanWayback } from "./wayback";
 import { scanAxfr } from "./axfr";
 import { scanEmailHarvest } from "./email-harvest";
+import { scanEmailValidation } from "./email-validation";
+import { scanBreachCheck } from "./breach-check";
 
 export type ModuleName =
   | "dns"
@@ -40,7 +42,9 @@ export type ModuleName =
   | "traceroute"
   | "wayback"
   | "axfr"
-  | "emailHarvest";
+  | "emailHarvest"
+  | "emailValidation"
+  | "breachCheck";
 
 export const MODULES: ModuleName[] = [
   "dns",
@@ -77,6 +81,11 @@ export const IP_MODULES: ModuleName[] = [
   "wayback",
 ];
 
+export const EMAIL_MODULES: ModuleName[] = [
+  "emailValidation",
+  "breachCheck",
+];
+
 export type ProgressCallback = (module: ModuleName, status: ModuleStatus) => void;
 
 function emptyModules(modules: ModuleName[]): Record<string, null> {
@@ -88,7 +97,8 @@ export async function runScan(
   targetType: TargetType = "domain",
   onProgress?: ProgressCallback
 ): Promise<ScanResult> {
-  const activeModules = targetType === "ip" ? IP_MODULES : MODULES;
+  const activeModules =
+    targetType === "ip" ? IP_MODULES : targetType === "email" ? EMAIL_MODULES : MODULES;
 
   const result: ScanResult = {
     domain: target,
@@ -106,7 +116,12 @@ export async function runScan(
   let resolvedIp: string | null = null;
 
   const tasks: { name: ModuleName; fn: () => Promise<unknown> }[] =
-    targetType === "ip"
+    targetType === "email"
+      ? [
+          { name: "emailValidation", fn: () => scanEmailValidation(target) },
+          { name: "breachCheck", fn: () => scanBreachCheck(target) },
+        ]
+      : targetType === "ip"
       ? [
           { name: "dns", fn: async () => { dnsData = await resolvePTR(target); return dnsData; } },
           { name: "whois", fn: async () => { whoisData = await scanWhois(target); return whoisData; } },
@@ -155,7 +170,8 @@ export async function runScan(
   await Promise.all(
     tasks.filter(t =>
       ["dns", "whois", "ssl", "http", "ports", "subdomains", "ctLogs",
-       "securityTxt", "robotsTxt", "dnssec", "emailSecurity", "asnLookup", "ipGeo"].includes(t.name)
+       "securityTxt", "robotsTxt", "dnssec", "emailSecurity", "asnLookup", "ipGeo",
+       "emailValidation", "breachCheck"].includes(t.name)
     ).map(async ({ name, fn }) => {
       onProgress?.(name, "running");
       try {

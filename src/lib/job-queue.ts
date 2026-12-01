@@ -1,15 +1,21 @@
 import { getRedis, KEYS, TTL } from "@/lib/redis";
 import type { JobState, ScanResult, ModuleStatus, TargetType } from "@/lib/types";
-import { runScan, ModuleName, MODULES, IP_MODULES } from "@/scanners";
+import { runScan, ModuleName, MODULES, IP_MODULES, EMAIL_MODULES } from "@/scanners";
 
 const JOB_TIMEOUT = 60000; // 60s max per job
+
+function modulesFor(targetType: TargetType): ModuleName[] {
+  if (targetType === "ip") return IP_MODULES;
+  if (targetType === "email") return EMAIL_MODULES;
+  return MODULES;
+}
 
 export async function createJob(value: string, targetType: TargetType): Promise<string> {
   const redis = getRedis();
   const jobId = crypto.randomUUID();
   const now = Date.now();
 
-  const modules = targetType === "ip" ? IP_MODULES : MODULES;
+  const modules = modulesFor(targetType);
 
   const job: JobState = {
     jobId,
@@ -49,7 +55,7 @@ export async function setJobResult(jobId: string, result: ScanResult): Promise<v
   // Derive final module statuses from the result so the UI never shows a
   // module stuck at "running" after the job completes.
   const modules: Record<string, ModuleStatus> = {};
-  const activeModules = result.targetType === "ip" ? IP_MODULES : MODULES;
+  const activeModules = modulesFor(result.targetType);
   for (const name of activeModules) {
     modules[name] = result.errors[name] ? "error" : "done";
   }

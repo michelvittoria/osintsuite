@@ -78,7 +78,28 @@ export function validateIp(input: string): { valid: boolean; ip?: string; error?
 export type DetectedTarget =
   | { type: "domain"; valid: true; domain: string }
   | { type: "ip"; valid: true; ip: string }
-  | { type: "domain" | "ip"; valid: false; error: string };
+  | { type: "email"; valid: true; email: string }
+  | { type: "domain" | "ip" | "email"; valid: false; error: string };
+
+const EMAIL_REGEX = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/;
+
+export function validateEmail(input: string): { valid: boolean; email?: string; error?: string } {
+  const trimmed = input.trim().toLowerCase();
+
+  if (!trimmed) {
+    return { valid: false, error: "Email is required" };
+  }
+
+  if (trimmed.length > 254) {
+    return { valid: false, error: "Email too long" };
+  }
+
+  if (!EMAIL_REGEX.test(trimmed)) {
+    return { valid: false, error: "Invalid email format" };
+  }
+
+  return { valid: true, email: trimmed };
+}
 
 export function detectTarget(input: string): DetectedTarget {
   const trimmed = input.trim();
@@ -94,6 +115,15 @@ export function detectTarget(input: string): DetectedTarget {
       return { type: "ip", valid: false, error: ipResult.error! };
     }
     return { type: "ip", valid: true, ip: ipResult.ip! };
+  }
+
+  // Email format → route to email validation.
+  if (trimmed.includes("@")) {
+    const emailResult = validateEmail(trimmed);
+    if (!emailResult.valid) {
+      return { type: "email", valid: false, error: emailResult.error! };
+    }
+    return { type: "email", valid: true, email: emailResult.email! };
   }
 
   // Anything else is treated as a domain.

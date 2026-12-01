@@ -54,6 +54,8 @@ const MODULE_ICONS: Record<string, React.ReactNode> = {
   wayback: <ClockIcon className="h-3.5 w-3.5" />,
   axfr: <Database className="h-3.5 w-3.5" />,
   emailHarvest: <MailSearch className="h-3.5 w-3.5" />,
+  emailValidation: <Mail className="h-3.5 w-3.5" />,
+  breachCheck: <Shield className="h-3.5 w-3.5" />,
 };
 
 export default function ScanPage() {
@@ -248,28 +250,35 @@ function ResultView({
 }) {
   const { t } = useTranslation();
   const tabs = [
-    { id: "dns", label: t("tab.dns"), data: result.modules.dns },
-    { id: "whois", label: t("tab.whois"), data: result.modules.whois },
-    { id: "ssl", label: t("tab.ssl"), data: result.modules.ssl },
-    { id: "http", label: t("tab.http"), data: result.modules.http },
-    { id: "ports", label: t("tab.ports"), data: result.modules.ports },
-    ...(result.targetType === "ip"
-      ? [{ id: "ipGeo", label: t("tab.ipGeo"), data: result.modules.ipGeo }]
+    ...(result.targetType === "email"
+      ? [
+          { id: "emailValidation", label: t("tab.emailValidation"), data: result.modules.emailValidation },
+          { id: "breachCheck", label: t("tab.breachCheck"), data: result.modules.breachCheck },
+        ]
       : [
-          { id: "subdomains", label: t("tab.subdomains"), data: result.modules.subdomains },
-          { id: "ctLogs", label: t("tab.ctLogs"), data: result.modules.ctLogs },
-          { id: "securityTxt", label: t("tab.securityTxt"), data: result.modules.securityTxt },
-          { id: "robotsTxt", label: t("tab.robotsTxt"), data: result.modules.robotsTxt },
-          { id: "dnssec", label: t("tab.dnssec"), data: result.modules.dnssec },
-          { id: "emailSecurity", label: t("tab.emailSecurity"), data: result.modules.emailSecurity },
-          { id: "asnLookup", label: t("tab.asnLookup"), data: result.modules.asnLookup },
-          { id: "techFingerprint", label: t("tab.techFingerprint"), data: result.modules.techFingerprint },
-          { id: "cdnDetection", label: t("tab.cdnDetection"), data: result.modules.cdnDetection },
-          { id: "reverseIp", label: t("tab.reverseIp"), data: result.modules.reverseIp },
-          { id: "traceroute", label: t("tab.traceroute"), data: result.modules.traceroute },
-          { id: "wayback", label: t("tab.wayback"), data: result.modules.wayback },
-          { id: "axfr", label: t("tab.axfr"), data: result.modules.axfr },
-          { id: "emailHarvest", label: t("tab.emailHarvest"), data: result.modules.emailHarvest },
+          { id: "dns", label: t("tab.dns"), data: result.modules.dns },
+          { id: "whois", label: t("tab.whois"), data: result.modules.whois },
+          { id: "ssl", label: t("tab.ssl"), data: result.modules.ssl },
+          { id: "http", label: t("tab.http"), data: result.modules.http },
+          { id: "ports", label: t("tab.ports"), data: result.modules.ports },
+          ...(result.targetType === "ip"
+            ? [{ id: "ipGeo", label: t("tab.ipGeo"), data: result.modules.ipGeo }]
+            : [
+                { id: "subdomains", label: t("tab.subdomains"), data: result.modules.subdomains },
+                { id: "ctLogs", label: t("tab.ctLogs"), data: result.modules.ctLogs },
+                { id: "securityTxt", label: t("tab.securityTxt"), data: result.modules.securityTxt },
+                { id: "robotsTxt", label: t("tab.robotsTxt"), data: result.modules.robotsTxt },
+                { id: "dnssec", label: t("tab.dnssec"), data: result.modules.dnssec },
+                { id: "emailSecurity", label: t("tab.emailSecurity"), data: result.modules.emailSecurity },
+                { id: "asnLookup", label: t("tab.asnLookup"), data: result.modules.asnLookup },
+                { id: "techFingerprint", label: t("tab.techFingerprint"), data: result.modules.techFingerprint },
+                { id: "cdnDetection", label: t("tab.cdnDetection"), data: result.modules.cdnDetection },
+                { id: "reverseIp", label: t("tab.reverseIp"), data: result.modules.reverseIp },
+                { id: "traceroute", label: t("tab.traceroute"), data: result.modules.traceroute },
+                { id: "wayback", label: t("tab.wayback"), data: result.modules.wayback },
+                { id: "axfr", label: t("tab.axfr"), data: result.modules.axfr },
+                { id: "emailHarvest", label: t("tab.emailHarvest"), data: result.modules.emailHarvest },
+              ]),
         ]),
   ];
 
@@ -316,6 +325,8 @@ function ResultView({
         {activeTab === "axfr" && <AxfrView data={result.modules.axfr} error={result.errors.axfr} />}
         {activeTab === "emailHarvest" && <EmailHarvestView data={result.modules.emailHarvest} error={result.errors.emailHarvest} />}
         {activeTab === "ipGeo" && <IpGeoView data={result.modules.ipGeo} error={result.errors.ipGeo} />}
+        {activeTab === "emailValidation" && <EmailValidationView data={result.modules.emailValidation} error={result.errors.emailValidation} />}
+        {activeTab === "breachCheck" && <BreachCheckView data={result.modules.breachCheck} error={result.errors.breachCheck} />}
       </div>
     </div>
   );
@@ -381,8 +392,8 @@ function DnsView({ data, error }: { data: any; error?: string }) {
       <Card title={t("view.txtRecords")}>
         <div className="space-y-1.5 mono text-xs">
           {data.txt.length === 0 && <span className="text-muted-foreground">{t("view.none")}</span>}
-          {data.txt.map((t: string, i: number) => (
-            <div key={i} className="break-all">{t}</div>
+          {data.txt.map((txt: string, i: number) => (
+            <div key={i} className="break-all">{txt}</div>
           ))}
         </div>
       </Card>
@@ -830,12 +841,12 @@ function TechFingerprintView({ data, error }: { data: any; error?: string }) {
   return (
     <Card title={t("view.techDetected", { n: data.technologies.length })}>
       <div className="space-y-3 text-sm">
-        {data.technologies.map((t: any, i: number) => (
+        {data.technologies.map((tech: any, i: number) => (
           <div key={i} className="border-t border-border pt-3 first:border-0 first:pt-0">
-            <Row label={t("field.name")} value={t.name} />
-            <Row label={t("field.confidence")} value={`${t.confidence}%`} mono />
-            {t.version && <Row label={t("field.version")} value={t.version} mono />}
-            <Row label={t("field.categories")} value={t.categories.join(", ")} />
+            <Row label={t("field.name")} value={tech.name} />
+            <Row label={t("field.confidence")} value={`${tech.confidence}%`} mono />
+            {tech.version && <Row label={t("field.version")} value={tech.version} mono />}
+            <Row label={t("field.categories")} value={tech.categories.join(", ")} />
           </div>
         ))}
       </div>
@@ -998,6 +1009,90 @@ function EmailHarvestView({ data, error }: { data: any; error?: string }) {
         </div>
       </div>
     </Card>
+  );
+}
+
+function EmailValidationView({ data, error }: { data: any; error?: string }) {
+  const { t } = useTranslation();
+  if (error) return <ErrorBox error={error} />;
+  if (!data) return null;
+
+  return (
+    <div className="grid gap-4 md:grid-cols-2">
+      <Card title={t("view.emailStatus")}>
+        <div className="space-y-2 text-sm">
+          <Row label={t("field.email")} value={data.email} mono />
+          <Row label={t("field.syntaxValid")} value={data.syntaxValid ? t("view.yes") : t("view.no")} />
+          <Row label={t("field.deliverable")} value={data.deliverable ? t("view.yes") : t("view.no")} />
+          <Row label={t("field.disposable")} value={data.disposable ? t("view.yes") : t("view.no")} />
+          <Row label={t("field.roleAccount")} value={data.role ? t("view.yes") : t("view.no")} />
+          <Row label={t("field.valid")} value={data.valid ? t("view.yes") : t("view.no")} />
+        </div>
+      </Card>
+
+      <Card title={t("view.mxRecords")}>
+        <div className="space-y-1.5 mono text-sm">
+          {data.mx.length === 0 && <span className="text-muted-foreground">{t("view.none")}</span>}
+          {data.mx.map((m: any, i: number) => (
+            <div key={i} className="flex gap-3">
+              <span className="text-primary w-8 flex-shrink-0">{m.priority}</span>
+              <span className="break-all">{m.exchange}</span>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      {data.suggestions.length > 0 && (
+        <Card title={t("view.suggestions")}>
+          <div className="space-y-1.5 mono text-sm">
+            {data.suggestions.map((s: string, i: number) => (
+              <div key={i} className="break-all text-primary">{s}</div>
+            ))}
+          </div>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+function BreachCheckView({ data, error }: { data: any; error?: string }) {
+  const { t } = useTranslation();
+  if (error) return <ErrorBox error={error} />;
+  if (!data) return null;
+
+  if (!data.checked) {
+    return (
+      <Card title={t("view.breachStatus")}>
+        <span className="text-muted-foreground text-sm">{t("view.breachNotChecked")}</span>
+      </Card>
+    );
+  }
+
+  return (
+    <div className="grid gap-4 md:grid-cols-2">
+      <Card title={t("view.breachStatus")}>
+        <div className="space-y-2 text-sm">
+          <Row label={t("field.email")} value={data.email} mono />
+          <Row label={t("field.breached")} value={data.breached ? t("view.yes") : t("view.no")} />
+          <Row label={t("field.totalBreaches")} value={String(data.totalBreaches)} />
+        </div>
+      </Card>
+
+      {data.breaches.length > 0 && (
+        <Card title={t("view.breaches")}>
+          <div className="max-h-96 overflow-y-auto space-y-2">
+            {data.breaches.map((b: any, i: number) => (
+              <div key={i} className="border-t border-border pt-2 first:border-0 first:pt-0">
+                <Row label={b.name} value={String(b.count)} mono />
+                {b.description && (
+                  <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{b.description}</p>
+                )}
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+    </div>
   );
 }
 
