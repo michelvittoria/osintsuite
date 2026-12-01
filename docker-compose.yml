@@ -2,9 +2,9 @@ services:
   app:
     build: .
     ports:
-      - "3000:3000"
+      - "3001:3000"
     environment:
-      - REDIS_URL=redis://:osintsuite-redis-pass@redis:6379
+      - REDIS_URL=${REDIS_URL:-redis://:osintsuite-redis-pass@redis:6379}
       - NODE_ENV=production
     depends_on:
       redis:
@@ -13,11 +13,11 @@ services:
 
   redis:
     image: redis:7-alpine
-    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru --requirepass osintsuite-redis-pass
+    command: redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru --requirepass ${REDIS_PASSWORD:-osintsuite-redis-pass}
     volumes:
       - redis-data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "-a", "osintsuite-redis-pass", "ping"]
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-osintsuite-redis-pass}", "ping"]
       interval: 5s
       timeout: 3s
       retries: 5
