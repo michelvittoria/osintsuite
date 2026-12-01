@@ -146,11 +146,37 @@ export async function runScan(
           { name: "traceroute", fn: () => scanTraceroute(target) },
           { name: "wayback", fn: () => scanWayback(target) },
           { name: "axfr", fn: async () => scanAxfr(target, dnsData?.nameservers || []) },
-          { name: "emailHarvest", fn: async () => scanEmailHarvest(whoisData, dnsData, httpData?.finalUrl, httpData?.title) },
+          { name: "emailHarvest", fn: async () => scanEmailHarvest(whoisData, dnsData, httpData?.finalUrl, httpData?.html) },
         ];
 
+  // Stage 1: Run independent tasks (no dependencies on other scanner results).
+  // DNS, WHOIS, SSL, HTTP, ports, subdomains, CT logs, security.txt, robots.txt,
+  // DNSSEC, email security, ASN lookup all run in parallel.
   await Promise.all(
-    tasks.map(async ({ name, fn }) => {
+    tasks.filter(t =>
+      ["dns", "whois", "ssl", "http", "ports", "subdomains", "ctLogs",
+       "securityTxt", "robotsTxt", "dnssec", "emailSecurity", "asnLookup"].includes(t.name)
+    ).map(async ({ name, fn }) => {
+      onProgress?.(name, "running");
+      try {
+        const data = await fn();
+        (result.modules as Record<string, unknown>)[name] = data;
+        onProgress?.(name, "done");
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : "unknown error";
+        result.errors[name] = msg;
+        onProgress?.(name, "error");
+      }
+    })
+  );
+
+  // Stage 2: Run tasks that depend on dnsData/httpData/whoisData.
+  // These now see populated values because stage 1 completed.
+  await Promise.all(
+    tasks.filter(t =>
+      ["techFingerprint", "cdnDetection", "reverseIp", "traceroute", "wayback",
+       "axfr", "emailHarvest"].includes(t.name)
+    ).map(async ({ name, fn }) => {
       onProgress?.(name, "running");
       try {
         const data = await fn();

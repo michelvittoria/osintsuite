@@ -46,6 +46,7 @@ export interface HttpResult {
   redirects: string[];
   finalUrl: string;
   title?: string;
+  html?: string;
 }
 
 export interface PortResult {

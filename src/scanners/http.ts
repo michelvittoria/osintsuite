@@ -48,8 +48,9 @@ export async function scanHttp(domain: string): Promise<HttpResult> {
     });
 
     let title: string | undefined;
+    let html: string | undefined;
     try {
-      const html = await finalResponse.text();
+      html = await finalResponse.text();
       const match = html.match(/<title[^>]*>([^<]+)<\/title>/i);
       if (match) title = match[1].trim();
     } catch {
@@ -64,6 +65,7 @@ export async function scanHttp(domain: string): Promise<HttpResult> {
       redirects,
       finalUrl: currentUrl,
       title,
+      html,
     };
   } catch (e) {
     if (e instanceof Error && e.name === "AbortError") {

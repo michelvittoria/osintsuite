@@ -134,7 +134,7 @@ export async function scanTechFingerprint(httpData: HttpResult | null): Promise<
   if (!httpData) return { technologies: [] };
 
   const headerTechs = detectFromHeaders(httpData.headers);
-  const htmlTechs = httpData.title ? detectFromHtml(httpData.title) : [];
+  const htmlTechs = httpData.html ? detectFromHtml(httpData.html) : [];
   const cookieTechs = detectFromCookies(httpData.headers);
 
   const allTechs = deduplicate([...headerTechs, ...htmlTechs, ...cookieTechs]);

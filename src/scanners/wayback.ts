@@ -11,11 +11,11 @@ export interface WaybackResult {
 }
 
 export async function scanWayback(target: string): Promise<WaybackResult> {
-  const url = `http://web.archive.org/cdx/search/cdx?url=*.${encodeURIComponent(target)}/*&output=json&fl=original,timestamp&collapse=urlkey&limit=100`;
+  const url = `https://web.archive.org/cdx/search/cdx?url=*.${encodeURIComponent(target)}/*&output=json&fl=original,timestamp&collapse=urlkey&limit=100`;
   await assertSafeUrl(url);
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 15000);
+  const timeout = setTimeout(() => controller.abort(), 30000);
 
   try {
     const res = await fetch(url, {
