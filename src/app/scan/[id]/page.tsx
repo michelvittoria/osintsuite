@@ -66,7 +66,7 @@ export default function ScanPage() {
 
   const [job, setJob] = useState<JobState | null>(null);
   const [error, setError] = useState("");
-  const [activeTab, setActiveTab] = useState("dns");
+  const [activeTab, setActiveTab] = useState<string>("dns");
 
   useEffect(() => {
     let cancelled = false;
@@ -86,6 +86,14 @@ export default function ScanPage() {
         const data = await res.json();
         if (cancelled) return;
         setJob(data);
+        // Set default active tab based on target type
+        if (data.result?.targetType === "email") {
+          setActiveTab("emailValidation");
+        } else if (data.result?.targetType === "ip") {
+          setActiveTab("ipGeo");
+        } else {
+          setActiveTab("dns");
+        }
 
         if (data.status === "done" || data.status === "error") {
           clearInterval(interval);
