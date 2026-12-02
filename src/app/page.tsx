@@ -30,6 +30,7 @@ import {
   Server,
   Github,
   Coffee,
+  User,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "@/i18n";
@@ -61,6 +62,7 @@ const MODULES = [
   { key: "emailHarvest", Icon: MailSearch, labelKey: "module.emailHarvest", descKey: "moduleDesc.emailHarvest" },
   { key: "emailValidation", Icon: Mail, labelKey: "module.emailValidation", descKey: "moduleDesc.emailValidation" },
   { key: "breachCheck", Icon: Shield, labelKey: "module.breachCheck", descKey: "moduleDesc.breachCheck" },
+  { key: "usernameEnum", Icon: User, labelKey: "module.usernameEnum", descKey: "moduleDesc.usernameEnum" },
 ] as const;
 
 export default function HomePage() {
@@ -73,7 +75,8 @@ export default function HomePage() {
   const isIp = /^(\d{1,3}\.){3}\d{1,3}$/.test(target.trim());
   const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(target.trim());
   const isDomain = /^([a-z0-9]+(-[a-z0-9]+)*\.)+[a-z]{2,}$/i.test(target.trim());
-  const isValid = isIp || isDomain || isEmail;
+  const isUsername = !isIp && !isEmail && !isDomain && /^[a-zA-Z0-9][a-zA-Z0-9_-]{2,24}$/.test(target.trim());
+  const isValid = isIp || isDomain || isEmail || isUsername;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -175,7 +178,7 @@ export default function HomePage() {
               <p className="mt-2 text-xs mono text-muted-foreground">
                 {t("home.detected")}{" "}
                 <span className="text-primary">
-                  {isIp ? t("home.typeIp") : isEmail ? t("home.typeEmail") : isDomain ? t("home.typeDomain") : t("home.typeUnknown")}
+                  {isIp ? t("home.typeIp") : isEmail ? t("home.typeEmail") : isDomain ? t("home.typeDomain") : isUsername ? t("home.typeUsername") : t("home.typeUnknown")}
                 </span>
               </p>
             )}

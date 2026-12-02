@@ -79,7 +79,8 @@ export type DetectedTarget =
   | { type: "domain"; valid: true; domain: string }
   | { type: "ip"; valid: true; ip: string }
   | { type: "email"; valid: true; email: string }
-  | { type: "domain" | "ip" | "email"; valid: false; error: string };
+  | { type: "username"; valid: true; username: string }
+  | { type: "domain" | "ip" | "email" | "username"; valid: false; error: string };
 
 const EMAIL_REGEX = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/;
 
@@ -124,6 +125,12 @@ export function detectTarget(input: string): DetectedTarget {
       return { type: "email", valid: false, error: emailResult.error! };
     }
     return { type: "email", valid: true, email: emailResult.email! };
+  }
+
+  // Username format: alphanumeric + underscore/hyphen, no dots, min 3 chars
+  const USERNAME_REGEX = /^[a-zA-Z0-9][a-zA-Z0-9_-]{2,24}$/;
+  if (USERNAME_REGEX.test(trimmed)) {
+    return { type: "username", valid: true, username: trimmed };
   }
 
   // Anything else is treated as a domain.

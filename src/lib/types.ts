@@ -174,7 +174,24 @@ export interface BreachResult {
   checked: boolean;
 }
 
-export type TargetType = "domain" | "ip" | "email";
+export interface UsernamePlatformResult {
+  platform: string;
+  url: string;
+  exists: boolean;
+  statusCode?: number;
+  error?: string;
+}
+
+export interface UsernameEnumResult {
+  username: string;
+  platforms: UsernamePlatformResult[];
+  foundCount: number;
+  notFoundCount: number;
+  errorCount: number;
+  checked: boolean;
+}
+
+export type TargetType = "domain" | "ip" | "email" | "username";
 
 export interface ScanResult {
   domain: string;
@@ -203,6 +220,7 @@ export interface ScanResult {
     emailHarvest?: EmailHarvestResult | null;
     emailValidation?: EmailValidationResult | null;
     breachCheck?: BreachResult | null;
+    usernameEnum?: UsernameEnumResult | null;
   };
   errors: Record<string, string>;
 }

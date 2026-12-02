@@ -29,6 +29,7 @@ import {
   Clock as ClockIcon,
   Database,
   MailSearch,
+  User,
 } from "lucide-react";
 import type { JobState, ScanResult } from "@/lib/types";
 import { useTranslation } from "@/i18n";
@@ -56,6 +57,7 @@ const MODULE_ICONS: Record<string, React.ReactNode> = {
   emailHarvest: <MailSearch className="h-3.5 w-3.5" />,
   emailValidation: <Mail className="h-3.5 w-3.5" />,
   breachCheck: <Shield className="h-3.5 w-3.5" />,
+  usernameEnum: <User className="h-3.5 w-3.5" />,
 };
 
 export default function ScanPage() {
@@ -288,6 +290,9 @@ function ResultView({
                 { id: "emailHarvest", label: t("tab.emailHarvest"), data: result.modules.emailHarvest },
               ]),
         ]),
+      ...(result.targetType === "username"
+        ? [{ id: "usernameEnum", label: t("tab.usernameEnum"), data: result.modules.usernameEnum }]
+        : []),
   ];
 
   return (
@@ -335,6 +340,7 @@ function ResultView({
         {activeTab === "ipGeo" && <IpGeoView data={result.modules.ipGeo} error={result.errors.ipGeo} />}
         {activeTab === "emailValidation" && <EmailValidationView data={result.modules.emailValidation} error={result.errors.emailValidation} />}
         {activeTab === "breachCheck" && <BreachCheckView data={result.modules.breachCheck} error={result.errors.breachCheck} />}
+        {activeTab === "usernameEnum" && <UsernameEnumView data={result.modules.usernameEnum} error={result.errors.usernameEnum} />}
       </div>
     </div>
   );
@@ -1100,6 +1106,50 @@ function BreachCheckView({ data, error }: { data: any; error?: string }) {
           </div>
         </Card>
       )}
+    </div>
+  );
+}
+
+function UsernameEnumView({ data, error }: { data: any; error?: string }) {
+  const { t } = useTranslation();
+  if (error) return <ErrorBox error={error} />;
+  if (!data) return null;
+
+  return (
+    <div className="grid gap-4 md:grid-cols-2">
+      <Card title={t("view.usernameTitle", { n: data.platforms.length })}>
+        <div className="space-y-2 text-sm">
+          <Row label={t("field.totalBreaches")} value={String(data.foundCount)} />
+          <Row label={t("view.platform")} value={String(data.platforms.length)} />
+        </div>
+      </Card>
+
+      <Card title={t("view.platform")}>
+        <div className="max-h-96 overflow-y-auto space-y-2">
+          {data.platforms.length === 0 && (
+            <span className="text-muted-foreground text-sm">{t("view.noEntries")}</span>
+          )}
+          {data.platforms.map((p: any) => (
+            <div key={p.platform} className="flex items-center justify-between border-b border-border/50 pb-2 last:border-0 last:pb-0">
+              <div>
+                <span className="text-sm font-medium">{p.platform}</span>
+                <p className="text-xs text-muted-foreground mono">{p.url}</p>
+              </div>
+              <span
+                className={`px-2 py-0.5 rounded text-xs font-bold ${
+                  p.error
+                    ? "bg-destructive/10 text-destructive border border-destructive/30"
+                    : p.exists
+                    ? "bg-primary/10 text-primary border border-primary/30"
+                    : "bg-muted/50 text-muted-foreground border border-muted/30"
+                }`}
+              >
+                {p.error ? t("view.notExists") : p.exists ? t("view.exists") : t("view.notExists")}
+              </span>
+            </div>
+          ))}
+        </div>
+      </Card>
     </div>
   );
 }
