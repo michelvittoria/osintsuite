@@ -172,6 +172,7 @@ export interface BreachResult {
   breaches: { name: string; count: number; description?: string }[];
   totalBreaches: number;
   checked: boolean;
+  warning?: string;
 }
 
 export interface UsernamePlatformResult {
@@ -191,7 +192,7 @@ export interface UsernameEnumResult {
   checked: boolean;
 }
 
-export type TargetType = "domain" | "ip" | "email" | "username";
+export type TargetType = "domain" | "ip" | "email" | "username" | "document";
 
 export interface ScanResult {
   domain: string;

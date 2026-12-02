@@ -37,6 +37,8 @@ export async function POST(req: NextRequest) {
       ? detected.email
       : detected.type === "username"
       ? detected.username
+      : detected.type === "document"
+      ? detected.document
       : detected.domain;
 
   // SSRF guard: for domains, resolve and block private IPs. For emails, guard

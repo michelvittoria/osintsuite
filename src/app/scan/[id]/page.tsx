@@ -265,6 +265,10 @@ function ResultView({
           { id: "emailValidation", label: t("tab.emailValidation"), data: result.modules.emailValidation },
           { id: "breachCheck", label: t("tab.breachCheck"), data: result.modules.breachCheck },
         ]
+      : result.targetType === "document"
+      ? [
+          { id: "breachCheck", label: t("tab.breachCheck"), data: result.modules.breachCheck },
+        ]
       : [
           { id: "dns", label: t("tab.dns"), data: result.modules.dns },
           { id: "whois", label: t("tab.whois"), data: result.modules.whois },
@@ -1077,13 +1081,20 @@ function BreachCheckView({ data, error }: { data: any; error?: string }) {
   if (!data.checked) {
     return (
       <Card title={t("view.breachStatus")}>
-        <span className="text-muted-foreground text-sm">{t("view.breachNotChecked")}</span>
+        <span className="text-muted-foreground text-sm">
+          {data.warning ?? t("view.breachNotChecked")}
+        </span>
       </Card>
     );
   }
 
   return (
     <div className="grid gap-4 md:grid-cols-2">
+      {data.warning && (
+        <div className="md:col-span-2 p-4 border border-yellow-500/30 bg-yellow-500/10 rounded text-yellow-600 text-sm mono">
+          ⚠ {data.warning}
+        </div>
+      )}
       <Card title={t("view.breachStatus")}>
         <div className="space-y-2 text-sm">
           <Row label={t("field.email")} value={data.email} mono />

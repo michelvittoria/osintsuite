@@ -110,7 +110,9 @@ export async function runScan(
         ? EMAIL_MODULES
         : targetType === "username"
           ? USERNAME_MODULES
-          : MODULES;
+          : targetType === "document"
+            ? ["breachCheck" as ModuleName]
+            : MODULES;
 
   const result: ScanResult = {
     domain: target,
@@ -135,6 +137,10 @@ export async function runScan(
       : targetType === "username"
       ? [
           { name: "usernameEnum", fn: () => scanUsernameEnum(target) },
+        ]
+      : targetType === "document"
+      ? [
+          { name: "breachCheck", fn: () => scanBreachCheck(target) },
         ]
       : targetType === "ip"
       ? [
