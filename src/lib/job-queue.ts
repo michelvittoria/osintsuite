@@ -1,12 +1,14 @@
 import { getRedis, KEYS, TTL } from "@/lib/redis";
-import type { JobState, ScanResult, ModuleStatus, TargetType } from "@/lib/types";
-import { runScan, ModuleName, MODULES, IP_MODULES, EMAIL_MODULES } from "@/scanners";
+import type { JobState, ScanResult, ModuleStatus, TargetType, PaymentStatus } from "@/lib/types";
+import { runScan, ModuleName, MODULES, IP_MODULES, EMAIL_MODULES, USERNAME_MODULES } from "@/scanners";
 
 const JOB_TIMEOUT = 60000; // 60s max per job
 
 function modulesFor(targetType: TargetType): ModuleName[] {
   if (targetType === "ip") return IP_MODULES;
   if (targetType === "email") return EMAIL_MODULES;
+  if (targetType === "username") return USERNAME_MODULES;
+  if (targetType === "document") return ["breachCheck" as ModuleName];
   return MODULES;
 }
 
@@ -23,6 +25,7 @@ export async function createJob(value: string, targetType: TargetType): Promise<
     targetType,
     status: "pending",
     modules: Object.fromEntries(modules.map((m) => [m, "pending"])),
+    paymentStatus: "free",
     createdAt: now,
     updatedAt: now,
   };
@@ -64,6 +67,10 @@ export async function setJobResult(jobId: string, result: ScanResult): Promise<v
 
 export async function setJobError(jobId: string, error: string): Promise<void> {
   await updateJob(jobId, { status: "error", error });
+}
+
+export async function setPaymentStatus(jobId: string, paymentStatus: PaymentStatus): Promise<void> {
+  await updateJob(jobId, { paymentStatus });
 }
 
 export async function processJob(jobId: string): Promise<void> {

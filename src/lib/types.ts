@@ -226,6 +226,8 @@ export interface ScanResult {
   errors: Record<string, string>;
 }
 
+export type PaymentStatus = "free" | "pending" | "paid";
+
 export interface JobState {
   jobId: string;
   domain: string;
@@ -234,6 +236,7 @@ export interface JobState {
   modules: Record<string, ModuleStatus>;
   result?: ScanResult;
   error?: string;
+  paymentStatus: PaymentStatus;
   createdAt: number;
   updatedAt: number;
 }

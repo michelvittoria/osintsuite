@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getJob } from "@/lib/job-queue";
+import { getJob, setPaymentStatus } from "@/lib/job-queue";
+import { renderPdf } from "@/lib/pdf";
 
 export async function GET(
   req: NextRequest,
@@ -18,10 +19,39 @@ export async function GET(
     return NextResponse.json({ error: "No result available" }, { status: 404 });
   }
 
+  // --- PDF with paywall ---
+  if (format === "pdf") {
+    // Free tier: allow PDF for free jobs (no paywall).
+    // For paid tiers, paymentStatus would be checked here.
+    if (job.paymentStatus !== "paid") {
+      // Return a JSON flag so the client can show the paywall modal.
+      return NextResponse.json(
+        { paywall: true, message: "Download requires payment confirmation" },
+        { status: 200 }
+      );
+    }
+
+    try {
+      const reportUrl = `${req.headers.get("origin") || ""}/report/${jobId}`;
+      const pdfBuffer = await renderPdf(reportUrl);
+      return new NextResponse(new Uint8Array(pdfBuffer), {
+        headers: {
+          "Content-Type": "application/pdf",
+          "Content-Disposition": `attachment; filename="${job.domain}-scan.pdf"`,
+        },
+      });
+    } catch (e) {
+      console.error("[pdf] generation failed:", e instanceof Error ? e.message : e);
+      return NextResponse.json({ error: "PDF generation failed" }, { status: 500 });
+    }
+  }
+
+  // --- CSV ---
   if (format === "csv") {
     return exportCsv(job.result);
   }
 
+  // --- JSON (default) ---
   return NextResponse.json(job.result, {
     headers: {
       "Content-Disposition": `attachment; filename="${job.domain}-scan.json"`,

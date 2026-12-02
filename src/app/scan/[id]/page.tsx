@@ -69,6 +69,7 @@ export default function ScanPage() {
   const [job, setJob] = useState<JobState | null>(null);
   const [error, setError] = useState("");
   const [activeTab, setActiveTab] = useState<string>("dns");
+  const [showPdfPaywall, setShowPdfPaywall] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -192,6 +193,13 @@ export default function ScanPage() {
               <Download className="h-3.5 w-3.5" />
               {t("export.csv")}
             </a>
+            <button
+              onClick={() => setShowPdfPaywall(true)}
+              className="flex items-center justify-center gap-2 px-3 py-2 border border-border hover:border-primary/50 hover:bg-secondary rounded text-xs mono transition-colors flex-1 sm:flex-none"
+            >
+              <FileText className="h-3.5 w-3.5" />
+              {t("export.pdf")}
+            </button>
           </div>
         )}
       </div>
@@ -244,6 +252,46 @@ export default function ScanPage() {
       {/* Results */}
       {isDone && job.result && (
         <ResultView result={job.result} activeTab={activeTab} setActiveTab={setActiveTab} />
+      )}
+
+      {/* PDF Paywall Modal */}
+      {showPdfPaywall && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="bg-background border border-border rounded-lg p-6 max-w-sm w-full shadow-xl">
+            <h2 className="text-lg font-bold mb-2">{t("export.paywallTitle")}</h2>
+            <p className="text-sm text-muted-foreground mb-6 leading-relaxed">
+              {t("export.paywallBody")}
+            </p>
+            <div className="flex gap-3">
+              <button
+                onClick={() => setShowPdfPaywall(false)}
+                className="flex-1 px-4 py-2 border border-border rounded text-sm hover:bg-secondary transition-colors"
+              >
+                {t("export.paywallClose")}
+              </button>
+              <button
+                onClick={async () => {
+                  // Hook: confirmar pagamento (Stripe/MercadoPago futuro).
+                  // Por enquanto, marca como pago e baixa o PDF.
+                  try {
+                    await fetch(`/api/payment/${jobId}`, {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ paymentStatus: "paid" }),
+                    });
+                    setShowPdfPaywall(false);
+                    window.location.href = `/api/export/${jobId}?format=pdf`;
+                  } catch {
+                    // Ignora — em produção, integrar com gateway.
+                  }
+                }}
+                className="flex-1 px-4 py-2 bg-primary text-primary-foreground rounded text-sm font-medium hover:shadow-[0_0_20px_hsl(var(--signal)/0.4)] transition-all"
+              >
+                {t("export.paywallBtn")}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </main>
   );
