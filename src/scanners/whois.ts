@@ -73,6 +73,22 @@ function parseWhois(raw: string): WhoisResult {
     "organization",
   ]);
 
+  // IP WHOIS fields (ARIN/RIPE/APNIC/LACNIC/AFRINIC).
+  const netRange = extractField(lines, ["netrange", "inetnum", "inet6num"]);
+  const cidr = extractField(lines, ["cidr"]);
+  const netName = extractField(lines, ["netname"]);
+  const netHandle = extractField(lines, ["nethandle"]);
+  const netType = extractField(lines, ["nettype"]);
+  const organization = extractField(lines, ["organization"]);
+  const orgName = extractField(lines, ["orgname"]);
+  const orgId = extractField(lines, ["orgid"]);
+  const address = extractField(lines, ["address"]);
+  const city = extractField(lines, ["city"]);
+  const country = extractField(lines, ["country"]);
+  const regDate = extractField(lines, ["regdate"]);
+  const updated = extractField(lines, ["updated"]);
+  const ref = extractField(lines, ["ref"]);
+
   return {
     registrar: registrar || undefined,
     registrant: registrant || undefined,
@@ -82,6 +98,20 @@ function parseWhois(raw: string): WhoisResult {
     nameservers,
     status,
     raw: raw.substring(0, 2000),
+    netRange: netRange || undefined,
+    cidr: cidr || undefined,
+    netName: netName || undefined,
+    netHandle: netHandle || undefined,
+    netType: netType || undefined,
+    organization: organization || undefined,
+    orgName: orgName || undefined,
+    orgId: orgId || undefined,
+    address: address || undefined,
+    city: city || undefined,
+    country: country || undefined,
+    regDate: regDate || undefined,
+    updated: updated || undefined,
+    ref: ref || undefined,
   };
 }
 

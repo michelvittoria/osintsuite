@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { Loader2, Printer, ArrowLeft } from "lucide-react";
-import type { JobState } from "@/lib/types";
+import type { JobState, TargetType } from "@/lib/types";
 import { useTranslation } from "@/i18n";
 
 export default function ReportPage() {
@@ -49,6 +49,15 @@ export default function ReportPage() {
 
   const r = job.result;
   const scannedAt = new Date(r.scannedAt).toLocaleString();
+
+  // Show only modules relevant to this target type.
+  const MODULES_BY_TYPE: Record<TargetType, string[]> = {
+    domain: ["dns","whois","ssl","http","ports","subdomains","ctLogs","securityTxt","robotsTxt","dnssec","emailSecurity","asnLookup","techFingerprint","cdnDetection","reverseIp","traceroute","wayback","axfr","emailHarvest"],
+    ip: ["dns","whois","ssl","http","ports","ipGeo","traceroute","reverseIp","cdnDetection","wayback"],
+    email: ["emailValidation","breachCheck"],
+    username: ["usernameEnum"],
+  };
+  const relevantModules = MODULES_BY_TYPE[r.targetType] ?? Object.keys(r.modules);
 
   return (
     <main className="min-h-screen bg-white text-black print:bg-white">
@@ -99,7 +108,8 @@ export default function ReportPage() {
 
         {/* Modules */}
         <div className="space-y-6">
-          {Object.entries(r.modules).map(([name, data]) => {
+          {relevantModules.map((name) => {
+            const data = r.modules[name as keyof typeof r.modules];
             if (data == null) return null;
             return (
               <section key={name} className="break-inside-avoid">

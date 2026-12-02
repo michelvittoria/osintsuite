@@ -7,7 +7,12 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 
 export async function POST(req: NextRequest) {
-  const ip = getClientIp(req);
+  let ip: string;
+  try {
+    ip = getClientIp(req);
+  } catch {
+    return NextResponse.json({ error: "Unable to determine client IP" }, { status: 400 });
+  }
   const rateLimit = await checkRateLimit(ip);
 
   if (!rateLimit.allowed) {
@@ -37,8 +42,6 @@ export async function POST(req: NextRequest) {
       ? detected.email
       : detected.type === "username"
       ? detected.username
-      : detected.type === "document"
-      ? detected.document
       : detected.domain;
 
   // SSRF guard: for domains, resolve and block private IPs. For emails, guard

@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { getJob, setPaymentStatus } from "@/lib/job-queue";
 import { renderPdf } from "@/lib/pdf";
 
+const ALLOWED_ORIGINS = [
+  process.env.NEXT_PUBLIC_APP_URL,
+  "https://osintsuite.com",
+].filter(Boolean);
+
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -31,13 +36,19 @@ export async function GET(
       );
     }
 
+    const origin = req.headers.get("origin");
+    if (!origin || !ALLOWED_ORIGINS.includes(origin)) {
+      return NextResponse.json({ error: "Invalid origin" }, { status: 403 });
+    }
+
     try {
-      const reportUrl = `${req.headers.get("origin") || ""}/report/${jobId}`;
+      const reportUrl = `${origin}/report/${jobId}`;
       const pdfBuffer = await renderPdf(reportUrl);
+      const safeName = String(job.domain).replace(/[^a-zA-Z0-9._-]/g, "_");
       return new NextResponse(new Uint8Array(pdfBuffer), {
         headers: {
           "Content-Type": "application/pdf",
-          "Content-Disposition": `attachment; filename="${job.domain}-scan.pdf"`,
+          "Content-Disposition": `attachment; filename="${safeName}-scan.pdf"`,
         },
       });
     } catch (e) {
@@ -52,9 +63,10 @@ export async function GET(
   }
 
   // --- JSON (default) ---
+  const safeName = String(job.domain).replace(/[^a-zA-Z0-9._-]/g, "_");
   return NextResponse.json(job.result, {
     headers: {
-      "Content-Disposition": `attachment; filename="${job.domain}-scan.json"`,
+      "Content-Disposition": `attachment; filename="${safeName}-scan.json"`,
     },
   });
 }
@@ -118,11 +130,12 @@ function exportCsv(result: any): NextResponse {
   }
 
   const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
+  const safeName = String(result.domain).replace(/[^a-zA-Z0-9._-]/g, "_");
 
   return new NextResponse(csv, {
     headers: {
       "Content-Type": "text/csv",
-      "Content-Disposition": `attachment; filename="${result.domain}-scan.csv"`,
+      "Content-Disposition": `attachment; filename="${safeName}-scan.csv"`,
     },
   });
 }

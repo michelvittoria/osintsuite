@@ -1,12 +1,7 @@
 import type { BreachResult } from "@/lib/types";
-import { isCpf } from "@/lib/validate";
 
 const HIBP_API = "https://haveibeenpwned.com/api/v3/breachedaccount";
 const HIBP_KEY = process.env.HIBP_API_KEY ?? "";
-
-const CPF_WARNING =
-  "CPF/documento não é consultado por APIs públicas gratuitas. " +
-  "Verificação de vazamento de CPF requer serviço especializado (ex.: Serasa, Boa Vista, SCPC).";
 
 export async function scanBreachCheck(email: string): Promise<BreachResult> {
   const result: BreachResult = {
@@ -16,12 +11,6 @@ export async function scanBreachCheck(email: string): Promise<BreachResult> {
     totalBreaches: 0,
     checked: false,
   };
-
-  // CPF/documento: no free public API — return advisory instead of a lookup.
-  if (isCpf(email)) {
-    result.warning = CPF_WARNING;
-    return result;
-  }
 
   if (!HIBP_KEY) {
     // No API key — mark as unchecked, not breached

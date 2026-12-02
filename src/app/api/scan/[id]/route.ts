@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getJob } from "@/lib/job-queue";
 
+function sanitizeResult(result: any, targetType: string) {
+  if (!result) return null;
+  const sanitized = { ...result };
+  return sanitized;
+}
+
 export async function GET(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -19,7 +25,7 @@ export async function GET(
     targetType: job.targetType,
     status: job.status,
     modules: job.modules,
-    result: job.result || null,
+    result: sanitizeResult(job.result, job.targetType),
     error: job.error || null,
     createdAt: job.createdAt,
     updatedAt: job.updatedAt,

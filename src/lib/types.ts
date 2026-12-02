@@ -25,6 +25,21 @@ export interface WhoisResult {
   nameservers: string[];
   status: string[];
   raw?: string;
+  // IP WHOIS fields (ARIN/RIPE/etc.)
+  netRange?: string;
+  cidr?: string;
+  netName?: string;
+  netHandle?: string;
+  netType?: string;
+  organization?: string;
+  orgName?: string;
+  orgId?: string;
+  address?: string;
+  city?: string;
+  country?: string;
+  regDate?: string;
+  updated?: string;
+  ref?: string;
 }
 
 export interface SslResult {
@@ -172,7 +187,6 @@ export interface BreachResult {
   breaches: { name: string; count: number; description?: string }[];
   totalBreaches: number;
   checked: boolean;
-  warning?: string;
 }
 
 export interface UsernamePlatformResult {
@@ -192,7 +206,7 @@ export interface UsernameEnumResult {
   checked: boolean;
 }
 
-export type TargetType = "domain" | "ip" | "email" | "username" | "document";
+export type TargetType = "domain" | "ip" | "email" | "username";
 
 export interface ScanResult {
   domain: string;

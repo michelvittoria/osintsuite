@@ -80,8 +80,7 @@ export type DetectedTarget =
   | { type: "ip"; valid: true; ip: string }
   | { type: "email"; valid: true; email: string }
   | { type: "username"; valid: true; username: string }
-  | { type: "document"; valid: true; document: string }
-  | { type: "domain" | "ip" | "email" | "username" | "document"; valid: false; error: string };
+  | { type: "domain" | "ip" | "email" | "username"; valid: false; error: string };
 
 const EMAIL_REGEX = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/;
 
@@ -101,22 +100,6 @@ export function validateEmail(input: string): { valid: boolean; email?: string; 
   }
 
   return { valid: true, email: trimmed };
-}
-
-/** Strip formatting from a CPF-like string and validate the check digits. */
-export function isCpf(input: string): boolean {
-  const digits = input.replace(/\D/g, "");
-  if (digits.length !== 11) return false;
-  if (/^(\d)\1{10}$/.test(digits)) return false;
-
-  const calc = (len: number) => {
-    let sum = 0;
-    for (let i = 0; i < len; i++) sum += Number(digits[i]) * (len + 1 - i);
-    const rest = (sum * 10) % 11;
-    return rest === 10 ? 0 : rest;
-  };
-
-  return calc(9) === Number(digits[9]) && calc(10) === Number(digits[10]);
 }
 
 export function detectTarget(input: string): DetectedTarget {
@@ -142,11 +125,6 @@ export function detectTarget(input: string): DetectedTarget {
       return { type: "email", valid: false, error: emailResult.error! };
     }
     return { type: "email", valid: true, email: emailResult.email! };
-  }
-
-  // CPF (11 digits, optional formatting) → document target.
-  if (isCpf(trimmed)) {
-    return { type: "document", valid: true, document: trimmed.replace(/\D/g, "") };
   }
 
   // Username format: alphanumeric + underscore/hyphen, no dots, min 3 chars

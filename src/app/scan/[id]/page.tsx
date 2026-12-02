@@ -94,6 +94,8 @@ export default function ScanPage() {
           setActiveTab("emailValidation");
         } else if (data.result?.targetType === "ip") {
           setActiveTab("ipGeo");
+        } else if (data.result?.targetType === "username") {
+          setActiveTab("usernameEnum");
         } else {
           setActiveTab("dns");
         }
@@ -313,10 +315,6 @@ function ResultView({
           { id: "emailValidation", label: t("tab.emailValidation"), data: result.modules.emailValidation },
           { id: "breachCheck", label: t("tab.breachCheck"), data: result.modules.breachCheck },
         ]
-      : result.targetType === "document"
-      ? [
-          { id: "breachCheck", label: t("tab.breachCheck"), data: result.modules.breachCheck },
-        ]
       : [
           { id: "dns", label: t("tab.dns"), data: result.modules.dns },
           { id: "whois", label: t("tab.whois"), data: result.modules.whois },
@@ -482,6 +480,8 @@ function WhoisView({ data, error }: { data: any; error?: string }) {
   if (error) return <ErrorBox error={error} />;
   if (!data) return null;
 
+  const isIpWhois = !!(data.netRange || data.cidr || data.organization || data.orgName);
+
   return (
     <div className="grid gap-4 md:grid-cols-2">
       <Card title={t("view.registration")}>
@@ -511,6 +511,27 @@ function WhoisView({ data, error }: { data: any; error?: string }) {
           ))}
         </div>
       </Card>
+
+      {isIpWhois && (
+        <Card title={t("view.ipWhois")}>
+          <div className="space-y-2 text-sm">
+            <Row label="NetRange" value={data.netRange} />
+            <Row label="CIDR" value={data.cidr} />
+            <Row label="NetName" value={data.netName} />
+            <Row label="NetHandle" value={data.netHandle} />
+            <Row label="NetType" value={data.netType} />
+            <Row label={t("field.organization")} value={data.organization} />
+            <Row label="OrgName" value={data.orgName} />
+            <Row label="OrgId" value={data.orgId} />
+            <Row label={t("field.address")} value={data.address} />
+            <Row label={t("field.city")} value={data.city} />
+            <Row label={t("field.country")} value={data.country} />
+            <Row label="RegDate" value={data.regDate} />
+            <Row label="Updated" value={data.updated} />
+            <Row label="Ref" value={data.ref} />
+          </div>
+        </Card>
+      )}
     </div>
   );
 }
@@ -1130,7 +1151,7 @@ function BreachCheckView({ data, error }: { data: any; error?: string }) {
     return (
       <Card title={t("view.breachStatus")}>
         <span className="text-muted-foreground text-sm">
-          {data.warning ?? t("view.breachNotChecked")}
+          {t("view.breachNotChecked")}
         </span>
       </Card>
     );
@@ -1138,11 +1159,6 @@ function BreachCheckView({ data, error }: { data: any; error?: string }) {
 
   return (
     <div className="grid gap-4 md:grid-cols-2">
-      {data.warning && (
-        <div className="md:col-span-2 p-4 border border-yellow-500/30 bg-yellow-500/10 rounded text-yellow-600 text-sm mono">
-          ⚠ {data.warning}
-        </div>
-      )}
       <Card title={t("view.breachStatus")}>
         <div className="space-y-2 text-sm">
           <Row label={t("field.email")} value={data.email} mono />

@@ -110,9 +110,7 @@ export async function runScan(
         ? EMAIL_MODULES
         : targetType === "username"
           ? USERNAME_MODULES
-          : targetType === "document"
-            ? ["breachCheck" as ModuleName]
-            : MODULES;
+          : MODULES;
 
   const result: ScanResult = {
     domain: target,
@@ -137,10 +135,6 @@ export async function runScan(
       : targetType === "username"
       ? [
           { name: "usernameEnum", fn: () => scanUsernameEnum(target) },
-        ]
-      : targetType === "document"
-      ? [
-          { name: "breachCheck", fn: () => scanBreachCheck(target) },
         ]
       : targetType === "ip"
       ? [
@@ -185,6 +179,14 @@ export async function runScan(
           { name: "emailHarvest", fn: async () => scanEmailHarvest(whoisData, dnsData, httpData?.finalUrl, httpData?.html) },
         ];
 
+  async function progress(module: ModuleName, status: ModuleStatus): Promise<void> {
+    try {
+      await onProgress?.(module, status);
+    } catch (e) {
+      console.error(`[progress] ${module} → ${status}:`, e);
+    }
+  }
+
   // Stage 1: Run independent tasks (no dependencies on other scanner results).
   // DNS, WHOIS, SSL, HTTP, ports, subdomains, CT logs, security.txt, robots.txt,
   // DNSSEC, email security, ASN lookup all run in parallel.
@@ -194,15 +196,15 @@ export async function runScan(
        "securityTxt", "robotsTxt", "dnssec", "emailSecurity", "asnLookup", "ipGeo",
        "emailValidation", "breachCheck", "usernameEnum"].includes(t.name)
     ).map(async ({ name, fn }) => {
-      onProgress?.(name, "running");
+      await progress(name, "running");
       try {
         const data = await fn();
         (result.modules as Record<string, unknown>)[name] = data;
-        onProgress?.(name, "done");
+        await progress(name, "done");
       } catch (e) {
         const msg = e instanceof Error ? e.message : "unknown error";
         result.errors[name] = msg;
-        onProgress?.(name, "error");
+        await progress(name, "error");
       }
     })
   );
@@ -214,15 +216,15 @@ export async function runScan(
       ["techFingerprint", "cdnDetection", "reverseIp", "traceroute", "wayback",
        "axfr", "emailHarvest"].includes(t.name)
     ).map(async ({ name, fn }) => {
-      onProgress?.(name, "running");
+      await progress(name, "running");
       try {
         const data = await fn();
         (result.modules as Record<string, unknown>)[name] = data;
-        onProgress?.(name, "done");
+        await progress(name, "done");
       } catch (e) {
         const msg = e instanceof Error ? e.message : "unknown error";
         result.errors[name] = msg;
-        onProgress?.(name, "error");
+        await progress(name, "error");
       }
     })
   );

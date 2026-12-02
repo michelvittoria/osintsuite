@@ -1,13 +1,17 @@
 import puppeteer from "puppeteer";
+import { existsSync } from "fs";
 
 /**
  * Render a URL to a PDF buffer using headless Chromium.
  * The caller is responsible for ensuring the URL is same-origin and trusted.
  */
 export async function renderPdf(url: string): Promise<Buffer> {
+  // --no-sandbox is required inside Docker (root user), but unsafe elsewhere.
+  const isDocker = existsSync("/.dockerenv");
+  const args = isDocker ? ["--no-sandbox", "--disable-setuid-sandbox"] : [];
   const browser = await puppeteer.launch({
     headless: true,
-    args: ["--no-sandbox", "--disable-setuid-sandbox"],
+    args,
   });
   try {
     const page = await browser.newPage();

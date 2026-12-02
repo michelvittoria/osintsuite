@@ -8,7 +8,6 @@ function modulesFor(targetType: TargetType): ModuleName[] {
   if (targetType === "ip") return IP_MODULES;
   if (targetType === "email") return EMAIL_MODULES;
   if (targetType === "username") return USERNAME_MODULES;
-  if (targetType === "document") return ["breachCheck" as ModuleName];
   return MODULES;
 }
 
