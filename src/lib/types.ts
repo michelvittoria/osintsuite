@@ -180,7 +180,6 @@ export interface ScanResult {
   domain: string;
   targetType: TargetType;
   scannedAt: string;
-  cached: boolean;
   modules: {
     dns: DnsResult | null;
     whois: WhoisResult | null;

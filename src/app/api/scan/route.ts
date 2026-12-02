@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { detectTarget, resolveAndGuard } from "@/lib/validate";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
-import { createJob, getCachedResult, processJob, setJobResult } from "@/lib/job-queue";
+import { createJob, processJob, setJobResult } from "@/lib/job-queue";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -36,21 +36,6 @@ export async function POST(req: NextRequest) {
       : detected.type === "email"
         ? detected.email
         : detected.domain;
-
-  const cached = await getCachedResult(targetType, value);
-  if (cached) {
-    // Create a job with cached result so frontend can poll normally
-    const jobId = await createJob(value, targetType);
-    await setJobResult(jobId, cached);
-    return NextResponse.json({
-      jobId,
-      status: "done",
-      rateLimit: {
-        remainingMinute: rateLimit.remainingMinute,
-        remainingDay: rateLimit.remainingDay,
-      },
-    });
-  }
 
   // SSRF guard: for domains, resolve and block private IPs. For emails, guard
   // the domain part. For direct IPs, validateIp already rejected private ranges.

@@ -104,7 +104,6 @@ export async function runScan(
     domain: target,
     targetType,
     scannedAt: new Date().toISOString(),
-    cached: false,
     modules: emptyModules(activeModules) as ScanResult["modules"],
     errors: {},
   };

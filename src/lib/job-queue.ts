@@ -66,17 +66,6 @@ export async function setJobError(jobId: string, error: string): Promise<void> {
   await updateJob(jobId, { status: "error", error });
 }
 
-export async function getCachedResult(targetType: TargetType, value: string): Promise<ScanResult | null> {
-  const redis = getRedis();
-  const data = await redis.get(KEYS.cache(targetType, value));
-  return data ? JSON.parse(data) : null;
-}
-
-export async function setCachedResult(targetType: TargetType, value: string, result: ScanResult): Promise<void> {
-  const redis = getRedis();
-  await redis.setex(KEYS.cache(targetType, value), TTL.cache, JSON.stringify({ ...result, cached: true }));
-}
-
 export async function processJob(jobId: string): Promise<void> {
   const job = await getJob(jobId);
   if (!job || job.status !== "pending") return;
@@ -98,7 +87,6 @@ export async function processJob(jobId: string): Promise<void> {
     ]);
 
     await setJobResult(jobId, result);
-    await setCachedResult(job.targetType, job.domain, result);
   } catch (e) {
     const msg = e instanceof Error ? e.message : "Unknown error";
     await setJobError(jobId, msg);

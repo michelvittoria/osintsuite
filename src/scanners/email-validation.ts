@@ -1,4 +1,3 @@
-import { getRedis } from "@/lib/redis";
 import type { EmailValidationResult } from "@/lib/types";
 
 const DISPOSABLE_DOMAINS = new Set([
@@ -16,11 +15,6 @@ const ROLE_PREFIXES = new Set([
 ]);
 
 export async function scanEmailValidation(email: string): Promise<EmailValidationResult> {
-  const redis = getRedis();
-  const cacheKey = `email:val:${email}`;
-  const cached = await redis.get(cacheKey);
-  if (cached) return JSON.parse(cached);
-
   const localPart = email.split("@")[0];
   const domain = email.split("@")[1].toLowerCase();
 
@@ -74,6 +68,5 @@ export async function scanEmailValidation(email: string): Promise<EmailValidatio
     suggestions,
   };
 
-  await redis.setex(cacheKey, 3600, JSON.stringify(result));
   return result;
 }

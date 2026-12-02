@@ -1,15 +1,9 @@
-import { getRedis } from "@/lib/redis";
 import type { BreachResult } from "@/lib/types";
 
 const HIBP_API = "https://haveibeenpwned.com/api/v3/breachedaccount";
 const HIBP_KEY = process.env.HIBP_API_KEY ?? "";
 
 export async function scanBreachCheck(email: string): Promise<BreachResult> {
-  const redis = getRedis();
-  const cacheKey = `email:breach:${email}`;
-  const cached = await redis.get(cacheKey);
-  if (cached) return JSON.parse(cached);
-
   const result: BreachResult = {
     email,
     breached: false,
@@ -20,7 +14,6 @@ export async function scanBreachCheck(email: string): Promise<BreachResult> {
 
   if (!HIBP_KEY) {
     // No API key — mark as unchecked, not breached
-    await redis.setex(cacheKey, 86400, JSON.stringify(result));
     return result;
   }
 
@@ -55,6 +48,5 @@ export async function scanBreachCheck(email: string): Promise<BreachResult> {
     result.checked = false;
   }
 
-  await redis.setex(cacheKey, 86400, JSON.stringify(result));
   return result;
 }
