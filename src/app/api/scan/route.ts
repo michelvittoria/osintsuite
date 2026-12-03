@@ -82,7 +82,7 @@ export async function POST(req: NextRequest) {
   // Fire-and-forget: process in background, frontend polls /api/scan/:id
   processJob(jobId).catch((e) => console.error("[scan] job failed:", e));
 
-  return NextResponse.json({
+  const res = NextResponse.json({
     jobId,
     status: "pending",
     rateLimit: {
@@ -90,4 +90,6 @@ export async function POST(req: NextRequest) {
       remainingDay: Math.min(ipLimit.remainingDay, sessionLimit.remainingDay),
     },
   });
+  if (session.setCookie) res.headers.set("Set-Cookie", session.setCookie);
+  return res;
 }

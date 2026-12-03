@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getJob, cancelJob } from "@/lib/job-queue";
 import { getOrCreateSession } from "@/lib/session";
-import { canAccessJob } from "@/lib/authz";
+import { canAccessJob, validateOrigin } from "@/lib/authz";
 
 /**
  * Allowlist of fields exposed per module. Anything not listed here is stripped
@@ -34,7 +34,7 @@ const MODULE_ALLOWLIST: Record<string, string[]> = {
     "ref",
   ],
   ssl: ["subject", "issuer", "validFrom", "validTo", "daysRemaining", "serialNumber", "sans", "protocol"],
-  http: ["status", "statusText", "server", "redirects", "finalUrl", "title"],
+  http: ["status", "statusText", "server", "redirects", "finalUrl", "title", "headers"],
   ports: ["port", "open", "service", "banner"],
   subdomains: ["subdomain", "ips"],
   ipGeo: ["query", "country", "countryCode", "regionName", "city", "isp", "org", "asn", "timezone"],
@@ -43,8 +43,8 @@ const MODULE_ALLOWLIST: Record<string, string[]> = {
   emailSecurity: ["spf", "dmarc", "dkim"],
   asnLookup: ["asns"],
   techFingerprint: ["technologies"],
-  securityTxt: ["exists", "contact", "expires", "encryption", "acknowledgments", "policy", "preferredLanguages", "canonical"],
-  robotsTxt: ["exists", "disallow", "allow", "sitemaps", "crawlDelay"],
+  securityTxt: ["exists", "contact", "expires", "encryption", "acknowledgments", "policy", "preferredLanguages", "canonical", "raw"],
+  robotsTxt: ["exists", "disallow", "allow", "sitemaps", "crawlDelay", "raw"],
   reverseIp: ["ip", "domains"],
   traceroute: ["hops"],
   cdnDetection: ["detected", "provider", "evidence", "cname"],
@@ -127,6 +127,11 @@ export async function DELETE(
 ) {
   const { id } = await params;
   const jobId = id;
+
+  // CSRF: validate Origin on mutating endpoint
+  if (!validateOrigin(_req)) {
+    return NextResponse.json({ error: "Invalid origin" }, { status: 403 });
+  }
 
   const session = await getOrCreateSession(_req);
   const allowed = await canAccessJob(jobId, session.sessionId);

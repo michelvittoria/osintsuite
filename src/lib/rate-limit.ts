@@ -80,9 +80,17 @@ export function getClientIp(req: Request): string {
   const socket = (req as any).socket;
   if (socket?.remoteAddress) return socket.remoteAddress;
 
-  // Next.js exposes the connection IP via this header in some runtimes.
+  // Next.js/Turbopack may expose the connection IP via these headers.
   const xr = req.headers.get("x-real-ip");
   if (xr) return xr.trim();
+
+  // Last resort for local dev (no proxy): take the leftmost XFF value,
+  // which is the original client when connecting directly.
+  const xff = req.headers.get("x-forwarded-for");
+  if (xff) {
+    const parts = xff.split(",").map((p) => p.trim()).filter(Boolean);
+    if (parts.length > 0) return parts[0];
+  }
 
   throw new Error("Unable to determine client IP");
 }
