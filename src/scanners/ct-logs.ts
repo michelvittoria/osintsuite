@@ -2,20 +2,29 @@ import type { CtLogsResult } from "@/lib/types";
 import { assertSafeUrl } from "@/lib/safe-net";
 
 const TIMEOUT = 30000;
-const MAX_RETRIES = 2;
+const MAX_RETRIES = 4;
 const RETRY_DELAY_MS = 2000;
+
+const FALLBACK_URLS = [
+  (domain: string) => `https://crt.sh/json?q=${encodeURIComponent(domain)}`,
+  (domain: string) => `https://crt.sh/json?q=%25.${encodeURIComponent(domain)}&output=json`,
+];
 
 async function sleep(ms: number): Promise<void> {
   await new Promise((r) => setTimeout(r, ms));
 }
 
-export async function scanCtLogs(domain: string): Promise<CtLogsResult> {
-  const url = `https://crt.sh/json?q=${encodeURIComponent(domain)}`;
-  await assertSafeUrl(url);
+function jitter(ms: number): number {
+  return ms + Math.floor(Math.random() * (ms * 0.2));
+}
 
+export async function scanCtLogs(domain: string): Promise<CtLogsResult> {
   let lastError: unknown;
 
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+    const url = FALLBACK_URLS[attempt % FALLBACK_URLS.length](domain);
+    await assertSafeUrl(url);
+
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), TIMEOUT);
 
@@ -45,7 +54,14 @@ export async function scanCtLogs(domain: string): Promise<CtLogsResult> {
         return { subdomains: Array.from(subdomains).sort() };
       }
 
-      lastError = new Error(`CT logs API returned HTTP ${res.status}`);
+      // 502/503/504 are transient server errors → retry. Other statuses are
+      // likely permanent → fail fast.
+      if (res.status >= 500 && res.status < 600) {
+        lastError = new Error(`CT logs API returned HTTP ${res.status}`);
+      } else {
+        lastError = new Error(`CT logs API returned HTTP ${res.status}`);
+        break;
+      }
     } catch (e) {
       lastError = e;
     } finally {
@@ -53,7 +69,7 @@ export async function scanCtLogs(domain: string): Promise<CtLogsResult> {
     }
 
     if (attempt < MAX_RETRIES) {
-      await sleep(RETRY_DELAY_MS * (attempt + 1));
+      await sleep(jitter(RETRY_DELAY_MS * (attempt + 1)));
     }
   }
 

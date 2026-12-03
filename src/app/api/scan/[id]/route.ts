@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getJob } from "@/lib/job-queue";
+import { getJob, cancelJob } from "@/lib/job-queue";
 
 function sanitizeResult(result: any, targetType: string) {
   if (!result) return null;
@@ -30,4 +30,26 @@ export async function GET(
     createdAt: job.createdAt,
     updatedAt: job.updatedAt,
   });
+}
+
+export async function DELETE(
+  _req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { id } = await params;
+  const job = await getJob(id);
+
+  if (!job) {
+    return NextResponse.json({ error: "Job not found" }, { status: 404 });
+  }
+
+  if (job.status !== "running" && job.status !== "pending") {
+    return NextResponse.json(
+      { error: "Job is not running", status: job.status },
+      { status: 409 }
+    );
+  }
+
+  await cancelJob(id);
+  return NextResponse.json({ jobId: id, status: "cancelled" });
 }

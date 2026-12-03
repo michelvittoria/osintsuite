@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import {
   Loader2,
@@ -30,8 +30,10 @@ import {
   Database,
   MailSearch,
   User,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
-import type { JobState, ScanResult } from "@/lib/types";
+import type { JobState, ModuleStatus, ScanResult } from "@/lib/types";
 import { useTranslation } from "@/i18n";
 
 const MODULE_ICONS: Record<string, React.ReactNode> = {
@@ -71,6 +73,14 @@ export default function ScanPage() {
   const [activeTab, setActiveTab] = useState<string>("dns");
   const [showPdfPaywall, setShowPdfPaywall] = useState(false);
 
+  const handleStop = async () => {
+    try {
+      await fetch(`/api/scan/${jobId}`, { method: "DELETE" });
+    } catch {
+      // Ignore — server may already be processing
+    }
+  };
+
   useEffect(() => {
     let cancelled = false;
     let interval: NodeJS.Timeout;
@@ -100,7 +110,7 @@ export default function ScanPage() {
           setActiveTab("dns");
         }
 
-        if (data.status === "done" || data.status === "error") {
+        if (data.status === "done" || data.status === "error" || data.status === "cancelled") {
           clearInterval(interval);
         }
       } catch {
@@ -148,6 +158,7 @@ export default function ScanPage() {
 
   const isDone = job.status === "done";
   const isError = job.status === "error";
+  const isCancelled = job.status === "cancelled";
   const doneCount = Object.values(job.modules).filter((s) => s === "done").length;
   const totalCount = Object.keys(job.modules).length;
 
@@ -204,10 +215,20 @@ export default function ScanPage() {
             </button>
           </div>
         )}
+
+        {!isDone && !isError && !isCancelled && (
+          <button
+            onClick={handleStop}
+            className="flex items-center gap-2 px-3 py-2 border border-destructive/30 bg-destructive/10 text-destructive rounded text-xs mono hover:bg-destructive/20 transition-colors"
+          >
+            <XCircle className="h-3.5 w-3.5" />
+            {t("scan.stopAnalysis")}
+          </button>
+        )}
       </div>
 
       {/* Progress bar */}
-      {!isDone && !isError && (
+      {!isDone && !isError && !isCancelled && (
         <div className="mb-6 h-1 bg-secondary rounded overflow-hidden relative">
           <div
             className="h-full bg-primary transition-all duration-500"
@@ -216,33 +237,52 @@ export default function ScanPage() {
         </div>
       )}
 
+      {/* Running / Cancelled status messages */}
+      {!isDone && !isError && !isCancelled && (
+        <div className="mb-6 p-3 border border-primary/30 bg-primary/5 rounded text-sm text-primary mono">
+          {t("scan.running")}
+        </div>
+      )}
+
+      {isCancelled && (
+        <div className="mb-6 p-3 border border-destructive/30 bg-destructive/10 rounded text-sm text-destructive mono">
+          {t("scan.cancelled")}
+        </div>
+      )}
+
       {/* Module status grid */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 mb-8">
-        {Object.entries(job.modules).map(([name, status]) => (
-          <div
-            key={name}
-            className={`flex items-center gap-2 px-3 py-2.5 rounded border text-xs mono transition-colors ${
-              status === "done"
-                ? "border-primary/30 bg-primary/5 text-primary"
-                : status === "error"
-                ? "border-destructive/30 bg-destructive/5 text-destructive"
-                : status === "running"
-                ? "border-primary/50 bg-primary/10 text-primary animate-signal"
-                : "border-border text-muted-foreground"
-            }`}
-          >
-            {status === "done" ? (
-              <CheckCircle2 className="h-3.5 w-3.5 flex-shrink-0" />
-            ) : status === "error" ? (
-              <XCircle className="h-3.5 w-3.5 flex-shrink-0 text-primary" />
-            ) : status === "running" ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin flex-shrink-0" />
-            ) : (
-              <Clock className="h-3.5 w-3.5 flex-shrink-0" />
-            )}
-            <span className="truncate">{t(`label.${name}`)}</span>
-          </div>
-        ))}
+        {Object.entries(job.modules).map(([name, status]) => {
+          const clickable = status === "done" || status === "error";
+          return (
+            <button
+              key={name}
+              type="button"
+              disabled={!clickable}
+              onClick={() => clickable && setActiveTab(name)}
+              className={`flex items-center gap-2 px-3 py-2.5 rounded border text-xs mono transition-colors text-left ${
+                status === "done"
+                  ? "border-primary/30 bg-primary/5 text-primary hover:bg-primary/10"
+                  : status === "error"
+                  ? "border-destructive/30 bg-destructive/5 text-destructive hover:bg-destructive/10"
+                  : status === "running"
+                  ? "border-primary/50 bg-primary/10 text-primary animate-signal"
+                  : "border-border text-muted-foreground"
+              } ${clickable ? "cursor-pointer" : "cursor-default"}`}
+            >
+              {status === "done" ? (
+                <CheckCircle2 className="h-3.5 w-3.5 flex-shrink-0" />
+              ) : status === "error" ? (
+                <XCircle className="h-3.5 w-3.5 flex-shrink-0 text-primary" />
+              ) : status === "running" ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin flex-shrink-0" />
+              ) : (
+                <Clock className="h-3.5 w-3.5 flex-shrink-0" />
+              )}
+              <span className="truncate">{t(`label.${name}`)}</span>
+            </button>
+          );
+        })}
       </div>
 
       {isError && (
@@ -254,6 +294,20 @@ export default function ScanPage() {
       {/* Results */}
       {isDone && job.result && (
         <ResultView result={job.result} activeTab={activeTab} setActiveTab={setActiveTab} />
+      )}
+
+      {isCancelled && job.result && (
+        <div className="space-y-4">
+          <div className="p-3 border border-destructive/30 bg-destructive/10 rounded text-sm text-destructive mono">
+            {t("scan.stoppedMessage")}
+          </div>
+          <ResultView
+            result={job.result}
+            activeTab={activeTab}
+            setActiveTab={setActiveTab}
+            moduleStatuses={job.modules}
+          />
+        </div>
       )}
 
       {/* PDF Paywall Modal */}
@@ -303,12 +357,15 @@ function ResultView({
   result,
   activeTab,
   setActiveTab,
+  moduleStatuses,
 }: {
   result: ScanResult;
   activeTab: string;
   setActiveTab: (t: string) => void;
+  moduleStatuses?: Record<string, ModuleStatus>;
 }) {
   const { t } = useTranslation();
+  const tabBarRef = useRef<HTMLDivElement>(null);
   const tabs = [
     ...(result.targetType === "email"
       ? [
@@ -347,53 +404,104 @@ function ResultView({
 
   return (
     <div>
-      <div className="flex gap-1 border-b border-border mb-6 overflow-x-auto">
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            className={`flex items-center gap-2 px-4 py-2.5 text-xs mono uppercase tracking-wider border-b-2 transition-colors whitespace-nowrap ${
-              activeTab === tab.id
-                ? "border-primary text-primary"
-                : "border-transparent text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            {MODULE_ICONS[tab.id]}
-            {tab.label}
-            {result.errors[tab.id] && (
-              <XCircle className="h-3 w-3 text-primary" />
-            )}
-          </button>
-        ))}
+      <div className="relative">
+        <button
+          onClick={() => tabBarRef.current?.scrollBy({ left: -200, behavior: "smooth" })}
+          className="absolute left-0 top-0 bottom-0 w-8 flex items-center justify-center bg-gradient-to-r from-background to-transparent border-r border-border z-10 hover:bg-background/80 transition-opacity"
+          aria-label={t("tab.scrollLeft")}
+        >
+          <ChevronLeft className="h-4 w-4 text-muted-foreground" />
+        </button>
+        <div ref={tabBarRef} className="flex gap-1 border-b border-border mb-6 overflow-x-auto scrollbar-hide">
+          {tabs.map((tab) => {
+            const modStatus = moduleStatuses?.[tab.id];
+            const isPending = modStatus === "pending";
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`flex items-center gap-2 px-4 py-2.5 text-xs mono uppercase tracking-wider border-b-2 transition-colors whitespace-nowrap ${
+                  activeTab === tab.id
+                    ? "border-primary text-primary"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {MODULE_ICONS[tab.id]}
+                {tab.label}
+                {result.errors[tab.id] && (
+                  <XCircle className="h-3 w-3 text-primary" />
+                )}
+                {isPending && (
+                  <span className="ml-1.5 px-1.5 py-0.5 text-[10px] uppercase border border-destructive/30 text-destructive rounded">
+                    {t("view.notAnalyzed")}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+        <button
+          onClick={() => tabBarRef.current?.scrollBy({ left: 200, behavior: "smooth" })}
+          className="absolute right-0 top-0 bottom-0 w-8 flex items-center justify-center bg-gradient-to-l from-background to-transparent border-l border-border z-10 hover:bg-background/80 transition-opacity"
+          aria-label={t("tab.scrollRight")}
+        >
+          <ChevronRight className="h-4 w-4 text-muted-foreground" />
+        </button>
       </div>
 
       <div className="space-y-4">
-        {activeTab === "dns" && <DnsView data={result.modules.dns} error={result.errors.dns} />}
-        {activeTab === "whois" && <WhoisView data={result.modules.whois} error={result.errors.whois} />}
-        {activeTab === "ssl" && <SslView data={result.modules.ssl} error={result.errors.ssl} />}
-        {activeTab === "http" && <HttpView data={result.modules.http} error={result.errors.http} />}
-        {activeTab === "ports" && <PortsView data={result.modules.ports} error={result.errors.ports} />}
-        {activeTab === "subdomains" && <SubdomainsView data={result.modules.subdomains} error={result.errors.subdomains} />}
-        {activeTab === "ctLogs" && <CtLogsView data={result.modules.ctLogs} error={result.errors.ctLogs} />}
-        {activeTab === "securityTxt" && <SecurityTxtView data={result.modules.securityTxt} error={result.errors.securityTxt} />}
-        {activeTab === "robotsTxt" && <RobotsTxtView data={result.modules.robotsTxt} error={result.errors.robotsTxt} />}
-        {activeTab === "dnssec" && <DnssecView data={result.modules.dnssec} error={result.errors.dnssec} />}
-        {activeTab === "emailSecurity" && <EmailSecurityView data={result.modules.emailSecurity} error={result.errors.emailSecurity} />}
-        {activeTab === "asnLookup" && <AsnLookupView data={result.modules.asnLookup} error={result.errors.asnLookup} />}
-        {activeTab === "techFingerprint" && <TechFingerprintView data={result.modules.techFingerprint} error={result.errors.techFingerprint} />}
-        {activeTab === "cdnDetection" && <CdnDetectionView data={result.modules.cdnDetection} error={result.errors.cdnDetection} />}
-        {activeTab === "reverseIp" && <ReverseIpView data={result.modules.reverseIp} error={result.errors.reverseIp} />}
-        {activeTab === "traceroute" && <TracerouteView data={result.modules.traceroute} error={result.errors.traceroute} />}
-        {activeTab === "wayback" && <WaybackView data={result.modules.wayback} error={result.errors.wayback} />}
-        {activeTab === "axfr" && <AxfrView data={result.modules.axfr} error={result.errors.axfr} />}
-        {activeTab === "emailHarvest" && <EmailHarvestView data={result.modules.emailHarvest} error={result.errors.emailHarvest} />}
-        {activeTab === "ipGeo" && <IpGeoView data={result.modules.ipGeo} error={result.errors.ipGeo} />}
-        {activeTab === "emailValidation" && <EmailValidationView data={result.modules.emailValidation} error={result.errors.emailValidation} />}
-        {activeTab === "breachCheck" && <BreachCheckView data={result.modules.breachCheck} error={result.errors.breachCheck} />}
-        {activeTab === "usernameEnum" && <UsernameEnumView data={result.modules.usernameEnum} error={result.errors.usernameEnum} />}
+        {activeTab === "dns" && <ModuleView tab="dns" data={result.modules.dns} error={result.errors.dns} View={DnsView} t={t} moduleStatuses={moduleStatuses} />}
+        {activeTab === "whois" && <ModuleView tab="whois" data={result.modules.whois} error={result.errors.whois} View={WhoisView} t={t} moduleStatuses={moduleStatuses} />}
+        {activeTab === "ssl" && <ModuleView tab="ssl" data={result.modules.ssl} error={result.errors.ssl} View={SslView} t={t} moduleStatuses={moduleStatuses} />}
+        {activeTab === "http" && <ModuleView tab="http" data={result.modules.http} error={result.errors.http} View={HttpView} t={t} moduleStatuses={moduleStatuses} />}
+        {activeTab === "ports" && <ModuleView tab="ports" data={result.modules.ports} error={result.errors.ports} View={PortsView} t={t} moduleStatuses={moduleStatuses} />}
+        {activeTab === "subdomains" && <ModuleView tab="subdomains" data={result.modules.subdomains} error={result.errors.subdomains} View={SubdomainsView} t={t} moduleStatuses={moduleStatuses} />}
+        {activeTab === "ctLogs" && <ModuleView tab="ctLogs" data={result.modules.ctLogs} error={result.errors.ctLogs} View={CtLogsView} t={t} moduleStatuses={moduleStatuses} />}
+        {activeTab === "securityTxt" && <ModuleView tab="securityTxt" data={result.modules.securityTxt} error={result.errors.securityTxt} View={SecurityTxtView} t={t} moduleStatuses={moduleStatuses} />}
+        {activeTab === "robotsTxt" && <ModuleView tab="robotsTxt" data={result.modules.robotsTxt} error={result.errors.robotsTxt} View={RobotsTxtView} t={t} moduleStatuses={moduleStatuses} />}
+        {activeTab === "dnssec" && <ModuleView tab="dnssec" data={result.modules.dnssec} error={result.errors.dnssec} View={DnssecView} t={t} moduleStatuses={moduleStatuses} />}
+        {activeTab === "emailSecurity" && <ModuleView tab="emailSecurity" data={result.modules.emailSecurity} error={result.errors.emailSecurity} View={EmailSecurityView} t={t} moduleStatuses={moduleStatuses} />}
+        {activeTab === "asnLookup" && <ModuleView tab="asnLookup" data={result.modules.asnLookup} error={result.errors.asnLookup} View={AsnLookupView} t={t} moduleStatuses={moduleStatuses} />}
+        {activeTab === "techFingerprint" && <ModuleView tab="techFingerprint" data={result.modules.techFingerprint} error={result.errors.techFingerprint} View={TechFingerprintView} t={t} moduleStatuses={moduleStatuses} />}
+        {activeTab === "cdnDetection" && <ModuleView tab="cdnDetection" data={result.modules.cdnDetection} error={result.errors.cdnDetection} View={CdnDetectionView} t={t} moduleStatuses={moduleStatuses} />}
+        {activeTab === "reverseIp" && <ModuleView tab="reverseIp" data={result.modules.reverseIp} error={result.errors.reverseIp} View={ReverseIpView} t={t} moduleStatuses={moduleStatuses} />}
+        {activeTab === "traceroute" && <ModuleView tab="traceroute" data={result.modules.traceroute} error={result.errors.traceroute} View={TracerouteView} t={t} moduleStatuses={moduleStatuses} />}
+        {activeTab === "wayback" && <ModuleView tab="wayback" data={result.modules.wayback} error={result.errors.wayback} View={WaybackView} t={t} moduleStatuses={moduleStatuses} />}
+        {activeTab === "axfr" && <ModuleView tab="axfr" data={result.modules.axfr} error={result.errors.axfr} View={AxfrView} t={t} moduleStatuses={moduleStatuses} />}
+        {activeTab === "emailHarvest" && <ModuleView tab="emailHarvest" data={result.modules.emailHarvest} error={result.errors.emailHarvest} View={EmailHarvestView} t={t} moduleStatuses={moduleStatuses} />}
+        {activeTab === "ipGeo" && <ModuleView tab="ipGeo" data={result.modules.ipGeo} error={result.errors.ipGeo} View={IpGeoView} t={t} moduleStatuses={moduleStatuses} />}
+        {activeTab === "emailValidation" && <ModuleView tab="emailValidation" data={result.modules.emailValidation} error={result.errors.emailValidation} View={EmailValidationView} t={t} moduleStatuses={moduleStatuses} />}
+        {activeTab === "breachCheck" && <ModuleView tab="breachCheck" data={result.modules.breachCheck} error={result.errors.breachCheck} View={BreachCheckView} t={t} moduleStatuses={moduleStatuses} />}
+        {activeTab === "usernameEnum" && <ModuleView tab="usernameEnum" data={result.modules.usernameEnum} error={result.errors.usernameEnum} View={UsernameEnumView} t={t} moduleStatuses={moduleStatuses} />}
       </div>
     </div>
   );
+}
+
+function ModuleView<T extends Record<string, unknown>>({
+  tab,
+  data,
+  error,
+  View,
+  t,
+  moduleStatuses,
+}: {
+  tab: string;
+  data?: T;
+  error?: string;
+  View: React.ComponentType<{ data: T; error?: string }>;
+  t: (k: string) => string;
+  moduleStatuses?: Record<string, ModuleStatus>;
+}) {
+  const isPending = moduleStatuses?.[tab] === "pending";
+  if (isPending) {
+    return (
+      <div className="p-4 border border-border bg-secondary/50 rounded text-sm text-muted-foreground mono">
+        {t("view.notAnalyzed")}
+      </div>
+    );
+  }
+  return <View data={data as T} error={error} />;
 }
 
 function ErrorBox({ error }: { error: string }) {

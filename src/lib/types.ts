@@ -1,4 +1,4 @@
-export type ScanStatus = "pending" | "running" | "done" | "error";
+export type ScanStatus = "pending" | "running" | "done" | "error" | "cancelled";
 
 export type ModuleStatus = "pending" | "running" | "done" | "error";
 

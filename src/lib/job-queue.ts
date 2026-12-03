@@ -72,6 +72,15 @@ export async function setPaymentStatus(jobId: string, paymentStatus: PaymentStat
   await updateJob(jobId, { paymentStatus });
 }
 
+export async function cancelJob(jobId: string): Promise<void> {
+  await updateJob(jobId, { status: "cancelled" });
+}
+
+export async function isJobCancelled(jobId: string): Promise<boolean> {
+  const job = await getJob(jobId);
+  return job?.status === "cancelled";
+}
+
 export async function processJob(jobId: string): Promise<void> {
   const job = await getJob(jobId);
   if (!job || job.status !== "pending") return;
@@ -88,7 +97,7 @@ export async function processJob(jobId: string): Promise<void> {
         await updateJob(jobId, {
           modules: { [module]: status },
         });
-      }),
+      }, jobId),
       timeoutPromise,
     ]);
 

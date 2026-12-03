@@ -1,4 +1,5 @@
 import type { ScanResult, ModuleStatus, TargetType } from "@/lib/types";
+import { isJobCancelled } from "@/lib/job-queue";
 import { scanDns, resolvePTR } from "./dns";
 import { scanWhois } from "./whois";
 import { scanSsl } from "./ssl";
@@ -101,7 +102,8 @@ function emptyModules(modules: ModuleName[]): Record<string, null> {
 export async function runScan(
   target: string,
   targetType: TargetType = "domain",
-  onProgress?: ProgressCallback
+  onProgress?: ProgressCallback,
+  jobId?: string
 ): Promise<ScanResult> {
   const activeModules =
     targetType === "ip"
@@ -208,6 +210,11 @@ export async function runScan(
       }
     })
   );
+
+  // Check if job was cancelled between stages.
+  if (jobId && await isJobCancelled(jobId)) {
+    return result;
+  }
 
   // Stage 2: Run tasks that depend on dnsData/httpData/whoisData.
   // These now see populated values because stage 1 completed.
