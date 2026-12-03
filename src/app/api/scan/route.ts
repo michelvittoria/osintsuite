@@ -77,7 +77,16 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const jobId = await createJob(value, targetType, session.sessionId);
+  let jobId: string;
+  try {
+    jobId = await createJob(value, targetType, session.sessionId);
+  } catch (e) {
+    console.error("[scan] createJob failed:", e);
+    return NextResponse.json(
+      { error: "Backend unavailable. Please try again shortly." },
+      { status: 503 }
+    );
+  }
 
   // Fire-and-forget: process in background, frontend polls /api/scan/:id
   processJob(jobId).catch((e) => console.error("[scan] job failed:", e));
