@@ -15,7 +15,7 @@ export default function ReportPage() {
 
   useEffect(() => {
     let cancelled = false;
-    fetch(`/api/scan/${jobId}`)
+    fetch(`/api/scan/${jobId}`, { credentials: "same-origin" })
       .then((res) => {
         if (!res.ok) throw new Error("not found");
         return res.json();

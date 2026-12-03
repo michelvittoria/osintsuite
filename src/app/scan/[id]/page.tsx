@@ -75,7 +75,7 @@ export default function ScanPage() {
 
   const handleStop = async () => {
     try {
-      await fetch(`/api/scan/${jobId}`, { method: "DELETE" });
+      await fetch(`/api/scan/${jobId}`, { method: "DELETE", credentials: "same-origin" });
     } catch {
       // Ignore — server may already be processing
     }
@@ -87,7 +87,7 @@ export default function ScanPage() {
 
     const poll = async () => {
       try {
-        const res = await fetch(`/api/scan/${jobId}`);
+        const res = await fetch(`/api/scan/${jobId}`, { credentials: "same-origin" });
         if (!res.ok) {
           if (res.status === 404) {
             setError(t("error.notFound"));
@@ -333,6 +333,7 @@ export default function ScanPage() {
                     await fetch(`/api/payment/${jobId}`, {
                       method: "POST",
                       headers: { "Content-Type": "application/json" },
+                      credentials: "same-origin",
                       body: JSON.stringify({ paymentStatus: "paid" }),
                     });
                     setShowPdfPaywall(false);
