@@ -4,6 +4,14 @@ import { assertSafeUrl } from "@/lib/safe-net";
 const TIMEOUT = 10000;
 const MAX_REDIRECTS = 10;
 
+function buildFetchUrl(url: URL, ips: string[]): { fetchUrl: string; hostHeader: string } {
+  const ip = ips[0];
+  const isIpv6 = ip.includes(":");
+  const hostHeader = url.host;
+  const fetchUrl = `${url.protocol}//${isIpv6 ? `[${ip}]` : ip}${url.pathname}${url.search}`;
+  return { fetchUrl, hostHeader };
+}
+
 export async function scanHttp(domain: string): Promise<HttpResult> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), TIMEOUT);
@@ -15,14 +23,16 @@ export async function scanHttp(domain: string): Promise<HttpResult> {
   try {
     for (let i = 0; i < MAX_REDIRECTS; i++) {
       // SSRF guard: validate every hop (initial + each redirect target).
-      await assertSafeUrl(currentUrl);
+      const { url, ips } = await assertSafeUrl(currentUrl);
+      const { fetchUrl, hostHeader } = buildFetchUrl(url, ips);
 
-      const res = await fetch(currentUrl, {
+      const res = await fetch(fetchUrl, {
         method: "GET",
         redirect: "manual",
         signal: controller.signal,
         headers: {
           "User-Agent": "OSINT-Suite/1.0",
+          Host: hostHeader,
         },
       });
 

@@ -9,11 +9,17 @@ export async function scanRobotsTxt(domain: string): Promise<RobotsTxtResult> {
 
   try {
     const url = `https://${domain}/robots.txt`;
-    await assertSafeUrl(url);
+    const { url: safeUrl, ips } = await assertSafeUrl(url);
+    const ip = ips[0];
+    const isIpv6 = ip.includes(":");
+    const fetchUrl = `${safeUrl.protocol}//${isIpv6 ? `[${ip}]` : ip}${safeUrl.pathname}${safeUrl.search}`;
 
-    const res = await fetch(url, {
+    const res = await fetch(fetchUrl, {
       signal: controller.signal,
-      headers: { "User-Agent": "OSINT-Suite/1.0" },
+      headers: {
+        "User-Agent": "OSINT-Suite/1.0",
+        Host: safeUrl.host,
+      },
     });
 
     if (!res.ok) {

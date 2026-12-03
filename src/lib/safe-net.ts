@@ -80,8 +80,15 @@ export async function resolvePublicHost(host: string): Promise<ResolvedTarget> {
 /**
  * Validate a URL for outbound fetching. Rejects non-http(s) schemes and
  * hosts that resolve to private/reserved addresses.
+ * Returns the validated URL plus the resolved public IPs so callers can
+ * connect directly to the IP (prevents DNS rebinding between check and connect).
  */
-export async function assertSafeUrl(rawUrl: string): Promise<URL> {
+export interface SafeUrlResult {
+  url: URL;
+  ips: string[];
+}
+
+export async function assertSafeUrl(rawUrl: string): Promise<SafeUrlResult> {
   let url: URL;
   try {
     url = new URL(rawUrl);
@@ -94,6 +101,6 @@ export async function assertSafeUrl(rawUrl: string): Promise<URL> {
   }
 
   const host = url.hostname.replace(/^\[|\]$/g, "");
-  await resolvePublicHost(host);
-  return url;
+  const resolved = await resolvePublicHost(host);
+  return { url, ips: resolved.ips };
 }

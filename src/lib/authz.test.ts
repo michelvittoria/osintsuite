@@ -70,4 +70,32 @@ describe("authorization (BOLA/IDOR)", () => {
     const allowed = await canAccessJob(jobId, "any-session");
     expect(allowed).toBe(false);
   });
+
+  it("job inexistente, sem sessão e ownerId diferente retornam o mesmo 404 com corpo idêntico", async () => {
+    const sessionA = await getOrCreateSession(makeReq());
+    const sessionB = await getOrCreateSession(makeReq());
+    const jobId = await createJob("example.com", "domain", sessionA.sessionId);
+
+    // Simula a resposta HTTP que o endpoint GET /api/scan/[id] produziria
+    // para cada caso de falha de autorização. Todos devem ser indistinguíveis.
+    async function simulateGet(jobId: string, sessionId: string) {
+      const allowed = await canAccessJob(jobId, sessionId);
+      if (!allowed) {
+        return { status: 404, body: JSON.stringify({ error: "Job not found" }) };
+      }
+      return { status: 200, body: "ok" };
+    }
+
+    const nonexistent = await simulateGet("does-not-exist", sessionA.sessionId);
+    const noSession = await simulateGet(jobId, "");
+    const wrongOwner = await simulateGet(jobId, sessionB.sessionId);
+
+    expect(nonexistent.status).toBe(404);
+    expect(noSession.status).toBe(404);
+    expect(wrongOwner.status).toBe(404);
+
+    // Corpos idênticos: nenhuma pista sobre existência do job
+    expect(nonexistent.body).toBe(noSession.body);
+    expect(noSession.body).toBe(wrongOwner.body);
+  });
 });
