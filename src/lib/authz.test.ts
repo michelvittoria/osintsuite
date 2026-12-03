@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { resetMockRedis, getMockRedis } from "./__mocks__/redis";
 
 vi.mock("./redis", () => ({
@@ -26,7 +26,7 @@ import { getOrCreateSession } from "./session";
  * Testa a lógica de autorização que será usada nos endpoints.
  * A função `canAccessJob` será extraída para ser testável sem HTTP.
  */
-import { canAccessJob } from "./authz";
+import { canAccessJob, validateOrigin } from "./authz";
 
 function makeReq(headers: Record<string, string> = {}): Request {
   return new Request("http://localhost/api/scan", { headers });
@@ -97,5 +97,82 @@ describe("authorization (BOLA/IDOR)", () => {
     // Corpos idênticos: nenhuma pista sobre existência do job
     expect(nonexistent.body).toBe(noSession.body);
     expect(noSession.body).toBe(wrongOwner.body);
+  });
+});
+
+describe("validateOrigin (CSRF)", () => {
+  const ORIGINAL_ENV = { ...process.env } as Record<string, string | undefined>;
+
+  beforeEach(() => {
+    Object.assign(process.env, ORIGINAL_ENV);
+  });
+
+  afterEach(() => {
+    Object.assign(process.env, ORIGINAL_ENV);
+  });
+
+  function setEnv(key: string, value: string | undefined) {
+    if (value === undefined) {
+      delete process.env[key];
+    } else {
+      process.env[key] = value;
+    }
+  }
+
+  it("APP_ORIGIN ausente em produção rejeita POST", () => {
+    setEnv("NODE_ENV", "production");
+    setEnv("APP_ORIGIN", undefined);
+    const req = new Request("http://localhost/api/scan", {
+      method: "POST",
+      headers: { origin: "https://evil.example" },
+    });
+    expect(validateOrigin(req)).toBe(false);
+  });
+
+  it("APP_ORIGIN ausente em produção rejeita DELETE", () => {
+    setEnv("NODE_ENV", "production");
+    setEnv("APP_ORIGIN", undefined);
+    const req = new Request("http://localhost/api/scan/x", {
+      method: "DELETE",
+      headers: { origin: "https://osintsuite.com" },
+    });
+    expect(validateOrigin(req)).toBe(false);
+  });
+
+  it("APP_ORIGIN presente e Origin correto aceita", () => {
+    setEnv("NODE_ENV", "production");
+    setEnv("APP_ORIGIN", "https://osintsuite.com");
+    const req = new Request("http://localhost/api/scan", {
+      method: "POST",
+      headers: { origin: "https://osintsuite.com" },
+    });
+    expect(validateOrigin(req)).toBe(true);
+  });
+
+  it("Origin errado rejeita", () => {
+    setEnv("NODE_ENV", "production");
+    setEnv("APP_ORIGIN", "https://osintsuite.com");
+    const req = new Request("http://localhost/api/scan", {
+      method: "POST",
+      headers: { origin: "https://evil.example" },
+    });
+    expect(validateOrigin(req)).toBe(false);
+  });
+
+  it("Origin ausente rejeita quando APP_ORIGIN configurado", () => {
+    setEnv("NODE_ENV", "production");
+    setEnv("APP_ORIGIN", "https://osintsuite.com");
+    const req = new Request("http://localhost/api/scan", { method: "POST" });
+    expect(validateOrigin(req)).toBe(false);
+  });
+
+  it("dev sem APP_ORIGIN permite (fallback)", () => {
+    setEnv("NODE_ENV", "development");
+    setEnv("APP_ORIGIN", undefined);
+    const req = new Request("http://localhost/api/scan", {
+      method: "POST",
+      headers: { origin: "http://localhost:3000" },
+    });
+    expect(validateOrigin(req)).toBe(true);
   });
 });
