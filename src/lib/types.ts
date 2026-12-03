@@ -251,6 +251,7 @@ export interface JobState {
   result?: ScanResult;
   error?: string;
   paymentStatus: PaymentStatus;
+  ownerId?: string;
   createdAt: number;
   updatedAt: number;
 }

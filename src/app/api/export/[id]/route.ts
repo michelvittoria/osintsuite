@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getJob, setPaymentStatus } from "@/lib/job-queue";
 import { renderPdf } from "@/lib/pdf";
+import { getOrCreateSession } from "@/lib/session";
+import { canAccessJob } from "@/lib/authz";
 
 const ALLOWED_ORIGINS = [
   process.env.NEXT_PUBLIC_APP_URL,
@@ -14,8 +16,14 @@ export async function GET(
   const { id } = await params;
   const jobId = id;
   const format = req.nextUrl.searchParams.get("format") || "json";
-  const job = await getJob(jobId);
 
+  const session = await getOrCreateSession(req);
+  const allowed = await canAccessJob(jobId, session.sessionId);
+  if (!allowed) {
+    return NextResponse.json({ error: "Job not found" }, { status: 404 });
+  }
+
+  const job = await getJob(jobId);
   if (!job) {
     return NextResponse.json({ error: "Job not found" }, { status: 404 });
   }
@@ -26,10 +34,11 @@ export async function GET(
 
   // --- PDF with paywall ---
   if (format === "pdf") {
-    // Free tier: allow PDF for free jobs (no paywall).
-    // For paid tiers, paymentStatus would be checked here.
-    if (job.paymentStatus !== "paid") {
-      // Return a JSON flag so the client can show the paywall modal.
+    // Paywall rules:
+    // - "free"  -> allow PDF (no payment required)
+    // - "paid"  -> allow PDF
+    // - "pending" -> block PDF, show paywall
+    if (job.paymentStatus === "pending") {
       return NextResponse.json(
         { paywall: true, message: "Download requires payment confirmation" },
         { status: 200 }

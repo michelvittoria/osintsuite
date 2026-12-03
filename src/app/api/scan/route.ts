@@ -1,22 +1,40 @@
 import { NextRequest, NextResponse } from "next/server";
 import { detectTarget, resolveAndGuard } from "@/lib/validate";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
-import { createJob, processJob, setJobResult } from "@/lib/job-queue";
+import { createJob, processJob } from "@/lib/job-queue";
+import { getOrCreateSession } from "@/lib/session";
+import { validateOrigin } from "@/lib/authz";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
 export async function POST(req: NextRequest) {
+  // CSRF: validate Origin on mutating endpoint
+  if (!validateOrigin(req)) {
+    return NextResponse.json({ error: "Invalid origin" }, { status: 403 });
+  }
+
+  // Anonymous session (HttpOnly cookie). Renews sliding TTL.
+  const session = await getOrCreateSession(req);
+
   let ip: string;
   try {
     ip = getClientIp(req);
   } catch {
     return NextResponse.json({ error: "Unable to determine client IP" }, { status: 400 });
   }
-  const rateLimit = await checkRateLimit(ip);
 
-  if (!rateLimit.allowed) {
-    return NextResponse.json({ error: rateLimit.reason }, { status: 429 });
+  // Rate limit by IP AND by session
+  const [ipLimit, sessionLimit] = await Promise.all([
+    checkRateLimit(ip),
+    checkRateLimit(session.sessionId),
+  ]);
+
+  if (!ipLimit.allowed) {
+    return NextResponse.json({ error: ipLimit.reason }, { status: 429 });
+  }
+  if (!sessionLimit.allowed) {
+    return NextResponse.json({ error: sessionLimit.reason }, { status: 429 });
   }
 
   let body: { domain?: string; target?: string };
@@ -59,7 +77,7 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const jobId = await createJob(value, targetType);
+  const jobId = await createJob(value, targetType, session.sessionId);
 
   // Fire-and-forget: process in background, frontend polls /api/scan/:id
   processJob(jobId).catch((e) => console.error("[scan] job failed:", e));
@@ -68,8 +86,8 @@ export async function POST(req: NextRequest) {
     jobId,
     status: "pending",
     rateLimit: {
-      remainingMinute: rateLimit.remainingMinute,
-      remainingDay: rateLimit.remainingDay,
+      remainingMinute: Math.min(ipLimit.remainingMinute, sessionLimit.remainingMinute),
+      remainingDay: Math.min(ipLimit.remainingDay, sessionLimit.remainingDay),
     },
   });
 }

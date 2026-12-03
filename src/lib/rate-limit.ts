@@ -48,15 +48,41 @@ export async function checkRateLimit(ip: string): Promise<RateLimitResult> {
   };
 }
 
+/**
+ * Extract the client IP.
+ *
+ * Only trust proxy headers when TRUSTED_PROXY_COUNT > 0 (e.g. 1 behind
+ * Dokploy/Traefik). For X-Forwarded-For, take the IP at the position counted
+ * from the right — the one the trusted proxy appended — never the first value
+ * (which the client can forge).
+ */
 export function getClientIp(req: Request): string {
-  // Cloudflare proxy header (highest priority)
-  const cf = req.headers.get("cf-connecting-ip");
-  if (cf) return cf.trim();
-  // Standard reverse-proxy headers
-  const xff = req.headers.get("x-forwarded-for");
-  if (xff) return xff.split(",")[0].trim();
+  const trustedCount = parseInt(process.env.TRUSTED_PROXY_COUNT || "0", 10);
+
+  if (trustedCount > 0) {
+    // Cloudflare sets this; trust only when behind a trusted proxy.
+    const cf = req.headers.get("cf-connecting-ip");
+    if (cf) return cf.trim();
+
+    const xff = req.headers.get("x-forwarded-for");
+    if (xff) {
+      const parts = xff.split(",").map((p) => p.trim()).filter(Boolean);
+      // The rightmost entry is the one added by the closest trusted proxy.
+      // With N trusted proxies, the client IP is at index length - N.
+      const idx = parts.length - trustedCount;
+      if (idx >= 0 && parts[idx]) return parts[idx];
+      // Fallback: rightmost value.
+      if (parts.length > 0) return parts[parts.length - 1];
+    }
+  }
+
+  // No trusted proxy: use the connection address.
+  const socket = (req as any).socket;
+  if (socket?.remoteAddress) return socket.remoteAddress;
+
+  // Next.js exposes the connection IP via this header in some runtimes.
   const xr = req.headers.get("x-real-ip");
   if (xr) return xr.trim();
-  // No reliable IP - reject request
+
   throw new Error("Unable to determine client IP");
 }

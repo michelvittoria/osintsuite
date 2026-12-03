@@ -11,7 +11,7 @@ function modulesFor(targetType: TargetType): ModuleName[] {
   return MODULES;
 }
 
-export async function createJob(value: string, targetType: TargetType): Promise<string> {
+export async function createJob(value: string, targetType: TargetType, ownerId?: string): Promise<string> {
   const redis = getRedis();
   const jobId = crypto.randomUUID();
   const now = Date.now();
@@ -25,6 +25,7 @@ export async function createJob(value: string, targetType: TargetType): Promise<
     status: "pending",
     modules: Object.fromEntries(modules.map((m) => [m, "pending"])),
     paymentStatus: "free",
+    ownerId,
     createdAt: now,
     updatedAt: now,
   };

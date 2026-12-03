@@ -1,20 +1,9 @@
 import { isIP } from "net";
+import { isBlockedIp, resolvePublicHost } from "./safe-net";
 
 const DOMAIN_REGEX = /^([a-z0-9]+(-[a-z0-9]+)*\.)+[a-z]{2,}$/i;
 
 const BLOCKED_TLDS = ["local", "localhost", "internal", "invalid"];
-
-const PRIVATE_IP_RANGES = [
-  /^10\./,
-  /^192\.168\./,
-  /^172\.(1[6-9]|2[0-9]|3[0-1])\./,
-  /^127\./,
-  /^169\.254\./,
-  /^::1$/,
-  /^fe80::/i,
-  /^fc00::/i,
-  /^fd00::/i,
-];
 
 export function validateDomain(input: string): { valid: boolean; domain?: string; error?: string } {
   const trimmed = input.trim().toLowerCase();
@@ -53,8 +42,11 @@ export function validateDomain(input: string): { valid: boolean; domain?: string
   return { valid: true, domain: trimmed };
 }
 
+/**
+ * @deprecated Use isBlockedIp from safe-net.ts (covers CGNAT, TEST-NET, docs, etc.)
+ */
 export function isPrivateIp(ip: string): boolean {
-  return PRIVATE_IP_RANGES.some((regex) => regex.test(ip));
+  return isBlockedIp(ip);
 }
 
 export function validateIp(input: string): { valid: boolean; ip?: string; error?: string } {
@@ -142,19 +134,9 @@ export function detectTarget(input: string): DetectedTarget {
 }
 
 export async function resolveAndGuard(domain: string): Promise<{ safe: boolean; ips: string[]; error?: string }> {
-  const dns = await import("dns/promises");
   try {
-    const addresses = await dns.resolve4(domain);
-    const ipv6 = await dns.resolve6(domain).catch(() => []);
-    const allIps = [...addresses, ...ipv6];
-
-    for (const ip of allIps) {
-      if (isPrivateIp(ip)) {
-        return { safe: false, ips: allIps, error: `Blocked private IP: ${ip}` };
-      }
-    }
-
-    return { safe: true, ips: allIps };
+    const resolved = await resolvePublicHost(domain);
+    return { safe: true, ips: resolved.ips };
   } catch (e) {
     // Log detail server-side only; never leak internal error text to the client.
     console.error("[validate] DNS resolution failed:", e instanceof Error ? e.message : e);

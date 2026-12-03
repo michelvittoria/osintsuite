@@ -35,6 +35,9 @@ export const KEYS = {
   cache: (targetType: string, value: string) => `cache:${targetType}:${value}`,
   rateLimit: (ip: string) => `ratelimit:${ip}`,
   dailyLimit: (ip: string) => `daily:${ip}`,
+  session: (id: string) => `session:${id}`,
+  sessionRateLimit: (id: string) => `ratelimit:session:${id}`,
+  paymentEvent: (id: string) => `payment:event:${id}`,
 };
 
 export const TTL = {
@@ -42,4 +45,6 @@ export const TTL = {
   cache: 86400, // 24h
   rateLimit: 60, // 1min window
   dailyLimit: 86400, // 24h
+  session: 604800, // 7 days (sliding)
+  paymentEvent: 86400, // 24h idempotency window
 };
