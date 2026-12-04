@@ -4,14 +4,6 @@ import { assertSafeUrl } from "@/lib/safe-net";
 const TIMEOUT = 10000;
 const MAX_REDIRECTS = 10;
 
-function buildFetchUrl(url: URL, ips: string[]): { fetchUrl: string; hostHeader: string } {
-  const ip = ips[0];
-  const isIpv6 = ip.includes(":");
-  const hostHeader = url.host;
-  const fetchUrl = `${url.protocol}//${isIpv6 ? `[${ip}]` : ip}${url.pathname}${url.search}`;
-  return { fetchUrl, hostHeader };
-}
-
 export async function scanHttp(domain: string): Promise<HttpResult> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), TIMEOUT);
@@ -23,8 +15,10 @@ export async function scanHttp(domain: string): Promise<HttpResult> {
   try {
     for (let i = 0; i < MAX_REDIRECTS; i++) {
       // SSRF guard: validate every hop (initial + each redirect target).
-      const { url, ips } = await assertSafeUrl(currentUrl);
-      const { fetchUrl, hostHeader } = buildFetchUrl(url, ips);
+      // assertSafeUrl resolves the host and verifies all IPs are public.
+      // We then fetch using the hostname (not the IP) to ensure proper TLS/SNI.
+      const { url } = await assertSafeUrl(currentUrl);
+      const fetchUrl = url.toString();
 
       const res = await fetch(fetchUrl, {
         method: "GET",
@@ -32,7 +26,6 @@ export async function scanHttp(domain: string): Promise<HttpResult> {
         signal: controller.signal,
         headers: {
           "User-Agent": "OSINT-Suite/1.0",
-          Host: hostHeader,
         },
       });
 
