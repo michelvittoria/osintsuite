@@ -102,6 +102,13 @@ export async function processJob(jobId: string): Promise<void> {
       timeoutPromise,
     ]);
 
+    // Check if job was cancelled during scan (e.g., user clicked Stop).
+    // If so, preserve "cancelled" status and partial module results.
+    const currentJob = await getJob(jobId);
+    if (currentJob?.status === "cancelled") {
+      return;
+    }
+
     await setJobResult(jobId, result);
   } catch (e) {
     const msg = e instanceof Error ? e.message : "Unknown error";

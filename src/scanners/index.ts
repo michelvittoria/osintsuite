@@ -189,6 +189,12 @@ export async function runScan(
     }
   }
 
+  // Check if job was cancelled. Returns true if cancelled.
+  const checkCancelled = async (): Promise<boolean> => {
+    if (!jobId) return false;
+    return isJobCancelled(jobId);
+  };
+
   // Stage 1: Run independent tasks (no dependencies on other scanner results).
   // DNS, WHOIS, SSL, HTTP, ports, subdomains, CT logs, security.txt, robots.txt,
   // DNSSEC, email security, ASN lookup all run in parallel.
@@ -212,7 +218,7 @@ export async function runScan(
   );
 
   // Check if job was cancelled between stages.
-  if (jobId && await isJobCancelled(jobId)) {
+  if (await checkCancelled()) {
     return result;
   }
 
