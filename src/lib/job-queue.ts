@@ -103,9 +103,17 @@ export async function processJob(jobId: string): Promise<void> {
     ]);
 
     // Check if job was cancelled during scan (e.g., user clicked Stop).
-    // If so, preserve "cancelled" status and partial module results.
+    // If so, persist partial results but keep the "cancelled" status so the
+    // UI can render whatever modules finished before the user stopped it.
     const currentJob = await getJob(jobId);
     if (currentJob?.status === "cancelled") {
+      const modules: Record<string, ModuleStatus> = {};
+      const activeModules = modulesFor(result.targetType);
+      for (const name of activeModules) {
+        const status = (currentJob.modules as Record<string, ModuleStatus>)[name];
+        modules[name] = status === "done" || status === "error" ? status : "pending";
+      }
+      await updateJob(jobId, { result, modules });
       return;
     }
 
