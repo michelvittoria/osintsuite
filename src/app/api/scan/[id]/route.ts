@@ -47,7 +47,7 @@ const MODULE_ALLOWLIST: Record<string, string[]> = {
   robotsTxt: ["exists", "disallow", "allow", "sitemaps", "crawlDelay", "raw"],
   reverseIp: ["ip", "domains"],
   traceroute: ["hops"],
-  cdnDetection: ["detected", "provider", "evidence", "cname"],
+  cdnDetection: ["detected", "provider", "evidence", "cname", "headers"],
   wayback: ["snapshots", "total"],
   axfr: ["vulnerable", "nameservers"],
   emailHarvest: ["emails", "sources"],

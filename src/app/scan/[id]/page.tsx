@@ -808,6 +808,9 @@ function SecurityTxtView({ data, error }: { data: any; error?: string }) {
   if (error) return <ErrorBox error={error} />;
   if (!data) return null;
 
+  const raw = typeof data.raw === "string" ? data.raw : "";
+  const preferredLanguages = Array.isArray(data.preferredLanguages) ? data.preferredLanguages : [];
+
   if (!data.exists) {
     return <Card title={t("module.securityTxt")}><span className="text-muted-foreground text-sm">{t("view.notFound")}</span></Card>;
   }
@@ -822,15 +825,15 @@ function SecurityTxtView({ data, error }: { data: any; error?: string }) {
           <Row label={t("field.encryption")} value={data.encryption} mono />
           <Row label={t("field.acknowledgments")} value={data.acknowledgments} mono />
           <Row label={t("field.canonical")} value={data.canonical} mono />
-          {data.preferredLanguages && (
-            <Row label={t("field.preferredLanguages")} value={data.preferredLanguages.join(", ")} />
+          {preferredLanguages.length > 0 && (
+            <Row label={t("field.preferredLanguages")} value={preferredLanguages.join(", ")} />
           )}
         </div>
       </Card>
 
       <Card title={t("view.rawContent")}>
         <pre className="mono text-xs whitespace-pre-wrap break-all max-h-64 overflow-y-auto">
-          {data.raw}
+          {raw}
         </pre>
       </Card>
     </div>
@@ -842,6 +845,11 @@ function RobotsTxtView({ data, error }: { data: any; error?: string }) {
   if (error) return <ErrorBox error={error} />;
   if (!data) return null;
 
+  const disallow = Array.isArray(data.disallow) ? data.disallow : [];
+  const allow = Array.isArray(data.allow) ? data.allow : [];
+  const sitemaps = Array.isArray(data.sitemaps) ? data.sitemaps : [];
+  const raw = typeof data.raw === "string" ? data.raw : "";
+
   if (!data.exists) {
     return <Card title={t("module.robotsTxt")}><span className="text-muted-foreground text-sm">{t("view.notFound")}</span></Card>;
   }
@@ -851,19 +859,19 @@ function RobotsTxtView({ data, error }: { data: any; error?: string }) {
       <Card title={t("view.rules")}>
         <div className="space-y-3 text-sm">
           <div>
-            <h4 className="label mb-1.5 pb-1 border-b border-border">{t("view.disallow")} ({data.disallow.length})</h4>
+            <h4 className="label mb-1.5 pb-1 border-b border-border">{t("view.disallow")} ({disallow.length})</h4>
             <div className="space-y-1 mono text-xs">
-              {data.disallow.length === 0 && <span className="text-muted-foreground">{t("view.none")}</span>}
-              {data.disallow.map((r: string, i: number) => (
+              {disallow.length === 0 && <span className="text-muted-foreground">{t("view.none")}</span>}
+              {disallow.map((r: string, i: number) => (
                 <div key={i} className="break-all">{r}</div>
               ))}
             </div>
           </div>
           <div>
-            <h4 className="label mb-1.5 pb-1 border-b border-border">{t("view.allow")} ({data.allow.length})</h4>
+            <h4 className="label mb-1.5 pb-1 border-b border-border">{t("view.allow")} ({allow.length})</h4>
             <div className="space-y-1 mono text-xs">
-              {data.allow.length === 0 && <span className="text-muted-foreground">{t("view.none")}</span>}
-              {data.allow.map((r: string, i: number) => (
+              {allow.length === 0 && <span className="text-muted-foreground">{t("view.none")}</span>}
+              {allow.map((r: string, i: number) => (
                 <div key={i} className="break-all">{r}</div>
               ))}
             </div>
@@ -874,8 +882,8 @@ function RobotsTxtView({ data, error }: { data: any; error?: string }) {
       <div className="space-y-4">
         <Card title={t("view.sitemaps")}>
           <div className="space-y-1 mono text-xs">
-            {data.sitemaps.length === 0 && <span className="text-muted-foreground">{t("view.none")}</span>}
-            {data.sitemaps.map((s: string, i: number) => (
+            {sitemaps.length === 0 && <span className="text-muted-foreground">{t("view.none")}</span>}
+            {sitemaps.map((s: string, i: number) => (
               <div key={i} className="break-all">{s}</div>
             ))}
           </div>
@@ -889,7 +897,7 @@ function RobotsTxtView({ data, error }: { data: any; error?: string }) {
 
         <Card title={t("view.rawContent")}>
           <pre className="mono text-xs whitespace-pre-wrap break-all max-h-64 overflow-y-auto">
-            {data.raw}
+            {raw}
           </pre>
         </Card>
       </div>
@@ -1056,19 +1064,25 @@ function CdnDetectionView({ data, error }: { data: any; error?: string }) {
   if (error) return <ErrorBox error={error} />;
   if (!data) return null;
 
+  const evidence = Array.isArray(data.evidence) ? data.evidence : [];
+  const headers = data.headers && typeof data.headers === "object" ? data.headers : {};
+
   return (
     <Card title={t("module.cdnDetection")}>
       <div className="space-y-3 text-sm">
         <Row label={t("view.detected")} value={data.detected ? t("view.yes") : t("view.no")} mono />
         {data.provider && <Row label={t("view.provider")} value={data.provider} />}
         {data.cname && <Row label={t("field.cname")} value={data.cname} mono />}
-        <Row label={t("view.evidence")} value={data.evidence.length > 0 ? data.evidence.join(", ") : t("view.none")} />
+        <Row label={t("view.evidence")} value={evidence.length > 0 ? evidence.join(", ") : t("view.none")} />
         <div className="pt-2">
           <span className="text-muted-foreground">{t("view.headers")}:</span>
           <div className="space-y-1 mt-1 text-xs mono">
-            {Object.entries(data.headers).map(([k, v]) => (
+            {Object.entries(headers).map(([k, v]) => (
               <div key={k} className="text-muted-foreground/70">{k}: {String(v)}</div>
             ))}
+            {Object.keys(headers).length === 0 && (
+              <div className="text-muted-foreground/70">{t("view.none")}</div>
+            )}
           </div>
         </div>
       </div>
