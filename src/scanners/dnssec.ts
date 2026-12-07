@@ -60,49 +60,71 @@ function parseDsAnswer(answer: any): { keyTag: number; algorithm: number; digest
   };
 }
 
-function parseDnskeyAnswer(answer: any): { algorithm: number; keyTag: number } | null {
+function parseDnskeyAnswer(answer: any): { algorithm: number; keyTag: number; flags: number } | null {
   const parts = answer.data.split(/\s+/);
   if (parts.length < 4) return null;
   const flags = parseInt(parts[0], 10);
   const protocol = parseInt(parts[1], 10);
   const algorithm = parseInt(parts[2], 10);
-  if (flags !== 257 || protocol !== 3) return null;
+  if (protocol !== 3) return null;
   const keyTag = calculateKeyTag(parts[3]);
-  return { algorithm, keyTag };
+  return { algorithm, keyTag, flags };
 }
 
 export async function scanDnssec(domain: string): Promise<DnssecResult> {
+  // Strategy 1: query DS records (parent zone delegation)
   const dsAnswers = await dohQuery(domain, "DS");
-  if (dsAnswers.length === 0) {
-    return { hasDnssec: false, validated: false };
+  if (dsAnswers.length > 0) {
+    const ds = parseDsAnswer(dsAnswers[0]);
+    if (!ds) return { hasDnssec: true, validated: false };
+
+    const dnskeyAnswers = await dohQuery(domain, "DNSKEY");
+    let validated = false;
+    let matchedAlgorithm = ds.algorithm;
+    let matchedKeyTag = ds.keyTag;
+    let matchedDigestType = ds.digestType;
+    let matchedDigest = ds.digest;
+
+    for (const answer of dnskeyAnswers) {
+      const parsed = parseDnskeyAnswer(answer);
+      if (parsed && parsed.keyTag === ds.keyTag && parsed.algorithm === ds.algorithm) {
+        validated = true;
+        break;
+      }
+    }
+
+    return {
+      hasDnssec: true,
+      algorithm: matchedAlgorithm,
+      keyTag: matchedKeyTag,
+      digestType: matchedDigestType,
+      digest: matchedDigest,
+      validated,
+    };
   }
 
-  const ds = parseDsAnswer(dsAnswers[0]);
-  if (!ds) {
-    return { hasDnssec: true, validated: false };
-  }
-
+  // Strategy 2: no DS found — check DNSKEY directly (some domains publish keys without parent DS)
   const dnskeyAnswers = await dohQuery(domain, "DNSKEY");
-  let validated = false;
-  let matchedAlgorithm = ds.algorithm;
-  let matchedKeyTag = ds.keyTag;
-  let matchedDigestType = ds.digestType;
-  let matchedDigest = ds.digest;
+  if (dnskeyAnswers.length > 0) {
+    const validKeys: { algorithm: number; keyTag: number }[] = [];
+    for (const answer of dnskeyAnswers) {
+      const parsed = parseDnskeyAnswer(answer);
+      if (parsed && parsed.flags === 257) {
+        validKeys.push({ algorithm: parsed.algorithm, keyTag: parsed.keyTag });
+      }
+    }
 
-  for (const answer of dnskeyAnswers) {
-    const parsed = parseDnskeyAnswer(answer);
-    if (parsed && parsed.keyTag === ds.keyTag && parsed.algorithm === ds.algorithm) {
-      validated = true;
-      break;
+    if (validKeys.length > 0) {
+      // Found valid DNSKEY but no DS — domain may have keys but not delegated via DNSSEC
+      return {
+        hasDnssec: false,
+        algorithm: validKeys[0].algorithm,
+        keyTag: validKeys[0].keyTag,
+        validated: false,
+      };
     }
   }
 
-  return {
-    hasDnssec: true,
-    algorithm: matchedAlgorithm,
-    keyTag: matchedKeyTag,
-    digestType: matchedDigestType,
-    digest: matchedDigest,
-    validated,
-  };
+  // No DS, no DNSKEY — truly unsigned
+  return { hasDnssec: false, validated: false };
 }

@@ -1,35 +1,38 @@
 import type { RobotsTxtResult } from "@/lib/types";
-import { assertSafeUrl } from "@/lib/safe-net";
+import { fetchTextFollowingRedirects } from "./fetch-text";
 
-const TIMEOUT = 5000;
+const TIMEOUT = 8000;
 
 export async function scanRobotsTxt(domain: string): Promise<RobotsTxtResult> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), TIMEOUT);
 
   try {
-    const url = `https://${domain}/robots.txt`;
-    const { url: safeUrl, ips } = await assertSafeUrl(url);
-    const ip = ips[0];
-    const isIpv6 = ip.includes(":");
-    const fetchUrl = `${safeUrl.protocol}//${isIpv6 ? `[${ip}]` : ip}${safeUrl.pathname}${safeUrl.search}`;
-
-    const res = await fetch(fetchUrl, {
-      signal: controller.signal,
-      headers: {
-        "User-Agent": "OSINT-Suite/1.0",
-        Host: safeUrl.host,
-      },
-    });
-
-    if (!res.ok) {
-      return { exists: false, disallow: [], allow: [], sitemaps: [], raw: "" };
+    // Strategy 1: https://domain/robots.txt
+    let result = await attemptFetch(`https://${domain}/robots.txt`, controller.signal);
+    if (result && result.ok) {
+      return parseRobotsTxt(result.body);
     }
 
-    const raw = await res.text();
-    const parsed = parseRobotsTxt(raw);
+    // Strategy 2: http://domain/robots.txt (fallback)
+    result = await attemptFetch(`http://${domain}/robots.txt`, controller.signal);
+    if (result && result.ok) {
+      return parseRobotsTxt(result.body);
+    }
 
-    return { ...parsed, raw };
+    // Strategy 3: https://www.domain/robots.txt (www prefix)
+    result = await attemptFetch(`https://www.${domain}/robots.txt`, controller.signal);
+    if (result && result.ok) {
+      return parseRobotsTxt(result.body);
+    }
+
+    // Strategy 4: http://www.domain/robots.txt
+    result = await attemptFetch(`http://www.${domain}/robots.txt`, controller.signal);
+    if (result && result.ok) {
+      return parseRobotsTxt(result.body);
+    }
+
+    return { exists: false, disallow: [], allow: [], sitemaps: [], raw: "" };
   } catch (e) {
     if (e instanceof Error && e.name === "AbortError") {
       throw new Error("robots.txt lookup timeout");
@@ -37,6 +40,15 @@ export async function scanRobotsTxt(domain: string): Promise<RobotsTxtResult> {
     return { exists: false, disallow: [], allow: [], sitemaps: [], raw: "" };
   } finally {
     clearTimeout(timeoutId);
+  }
+}
+
+async function attemptFetch(url: string, signal: AbortSignal): Promise<{ ok: boolean; body: string } | null> {
+  try {
+    const res = await fetchTextFollowingRedirects(url, signal);
+    return res ? { ok: res.ok, body: res.body } : null;
+  } catch {
+    return null;
   }
 }
 
@@ -49,7 +61,12 @@ interface ParsedRobots {
 }
 
 /** Minimal robots.txt parser. */
-function parseRobotsTxt(raw: string): ParsedRobots {
+function parseRobotsTxt(raw: string): RobotsTxtResult {
+  const parsed = parseRobots(raw);
+  return { ...parsed, raw };
+}
+
+function parseRobots(raw: string): ParsedRobots {
   const disallow: string[] = [];
   const allow: string[] = [];
   const sitemaps: string[] = [];

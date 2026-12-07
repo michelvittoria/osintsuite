@@ -1,57 +1,72 @@
 import type { SecurityTxtResult } from "@/lib/types";
-import { assertSafeUrl } from "@/lib/safe-net";
+import { fetchTextFollowingRedirects } from "./fetch-text";
 
-const TIMEOUT = 5000;
+const TIMEOUT = 8000;
 
 export async function scanSecurityTxt(domain: string): Promise<SecurityTxtResult> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), TIMEOUT);
 
   try {
-    const url = `https://${domain}/.well-known/security.txt`;
-    const { url: safeUrl, ips } = await assertSafeUrl(url);
-    const ip = ips[0];
-    const isIpv6 = ip.includes(":");
-    const fetchUrl = `${safeUrl.protocol}//${isIpv6 ? `[${ip}]` : ip}${safeUrl.pathname}${safeUrl.search}`;
+    // Strategy 1: https://domain/.well-known/security.txt
+    let result = await attemptFetch(`https://${domain}/.well-known/security.txt`, controller.signal);
+    if (result && result.ok) return parseResult(result.body);
 
-    const res = await fetch(fetchUrl, {
-      signal: controller.signal,
-      headers: {
-        "User-Agent": "OSINT-Suite/1.0",
-        Host: safeUrl.host,
-      },
-    });
+    // Strategy 2: https://domain/security.txt (RFC 9116 allows both)
+    result = await attemptFetch(`https://${domain}/security.txt`, controller.signal);
+    if (result && result.ok) return parseResult(result.body);
 
-    if (!res.ok) {
-      return { exists: false, raw: "" };
-    }
+    // Strategy 3: http://domain/.well-known/security.txt
+    result = await attemptFetch(`http://${domain}/.well-known/security.txt`, controller.signal);
+    if (result && result.ok) return parseResult(result.body);
 
-    const raw = await res.text();
-    const fields = parseSecurityTxt(raw);
+    // Strategy 4: http://domain/security.txt
+    result = await attemptFetch(`http://${domain}/security.txt`, controller.signal);
+    if (result && result.ok) return parseResult(result.body);
 
-    return {
-      exists: true,
-      contact: fields.contact,
-      expires: fields.expires,
-      encryption: fields.encryption,
-      acknowledgments: fields.acknowledgments,
-      policy: fields.policy,
-      preferredLanguages: fields["preferred-languages"]?.split(",").map((s) => s.trim()) || undefined,
-      canonical: fields.canonical,
-      raw,
-    };
+    // Strategy 5-6: www. prefix variants
+    result = await attemptFetch(`https://www.${domain}/.well-known/security.txt`, controller.signal);
+    if (result && result.ok) return parseResult(result.body);
+
+    result = await attemptFetch(`https://www.${domain}/security.txt`, controller.signal);
+    if (result && result.ok) return parseResult(result.body);
+
+    return { exists: false, raw: "" };
   } catch (e) {
     if (e instanceof Error && e.name === "AbortError") {
       throw new Error("security.txt lookup timeout");
     }
-    // Network error → treat as not found
     return { exists: false, raw: "" };
   } finally {
     clearTimeout(timeoutId);
   }
 }
 
-/** Parse RFC 9116 security.txt key-value pairs. */
+async function attemptFetch(url: string, signal: AbortSignal): Promise<{ ok: boolean; body: string } | null> {
+  try {
+    const res = await fetchTextFollowingRedirects(url, signal);
+    return res ? { ok: res.ok, body: res.body } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Minimal RFC 9116 security.txt parser. */
+function parseResult(raw: string): SecurityTxtResult {
+  const fields = parseSecurityTxt(raw);
+  return {
+    exists: true,
+    contact: fields.contact || undefined,
+    expires: fields.expires || undefined,
+    encryption: fields.encryption || undefined,
+    acknowledgments: fields.acknowledgments || undefined,
+    policy: fields.policy || undefined,
+    preferredLanguages: fields["preferred-languages"]?.split(",").map((s) => s.trim()),
+    canonical: fields.canonical || undefined,
+    raw,
+  };
+}
+
 function parseSecurityTxt(raw: string): Record<string, string> {
   const fields: Record<string, string> = {};
   let currentKey = "";
@@ -60,7 +75,6 @@ function parseSecurityTxt(raw: string): Record<string, string> {
     const trimmed = line.trim();
     if (!trimmed || trimmed.startsWith("#")) continue;
 
-    // Continuation line (starts with space/tab)
     if (/^\s/.test(line) && currentKey) {
       fields[currentKey] += "\n" + trimmed;
       continue;
