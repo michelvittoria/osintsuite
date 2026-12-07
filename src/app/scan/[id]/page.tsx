@@ -373,6 +373,10 @@ function ResultView({
           { id: "emailValidation", label: t("tab.emailValidation"), data: result.modules.emailValidation },
           { id: "breachCheck", label: t("tab.breachCheck"), data: result.modules.breachCheck },
         ]
+      : result.targetType === "username"
+      ? [
+          { id: "usernameEnum", label: t("tab.usernameEnum"), data: result.modules.usernameEnum },
+        ]
       : [
           { id: "dns", label: t("tab.dns"), data: result.modules.dns },
           { id: "whois", label: t("tab.whois"), data: result.modules.whois },
@@ -398,9 +402,6 @@ function ResultView({
                 { id: "emailHarvest", label: t("tab.emailHarvest"), data: result.modules.emailHarvest },
               ]),
         ]),
-      ...(result.targetType === "username"
-        ? [{ id: "usernameEnum", label: t("tab.usernameEnum"), data: result.modules.usernameEnum }]
-        : []),
   ];
 
   return (
