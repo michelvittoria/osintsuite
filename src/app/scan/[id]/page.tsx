@@ -1318,7 +1318,14 @@ function UsernameEnumView({ data, error }: { data: any; error?: string }) {
             <div key={p.platform} className="flex items-center justify-between border-b border-border/50 pb-2 last:border-0 last:pb-0">
               <div>
                 <span className="text-sm font-medium">{p.platform}</span>
-                <p className="text-xs text-muted-foreground mono">{p.url}</p>
+                <a
+                  href={p.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="block text-xs text-primary hover:underline mono break-all"
+                >
+                  {p.url}
+                </a>
               </div>
               <span
                 className={`px-2 py-0.5 rounded text-xs font-bold ${
