@@ -8,6 +8,20 @@ const PLATFORMS: { name: string; url: string; checkPath: string }[] = [
   { name: "TikTok", url: "https://tiktok.com", checkPath: "/@{username}" },
   { name: "YouTube", url: "https://youtube.com", checkPath: "/@{username}" },
   { name: "Reddit", url: "https://reddit.com", checkPath: "/user/{username}" },
+  { name: "Facebook", url: "https://facebook.com", checkPath: "/{username}" },
+  { name: "Pinterest", url: "https://pinterest.com", checkPath: "/{username}" },
+  { name: "Twitch", url: "https://twitch.tv", checkPath: "/{username}" },
+  { name: "Medium", url: "https://medium.com", checkPath: "/@{username}" },
+  { name: "GitLab", url: "https://gitlab.com", checkPath: "/{username}" },
+  { name: "Bitbucket", url: "https://bitbucket.org", checkPath: "/{username}" },
+  { name: "Keybase", url: "https://keybase.io", checkPath: "/{username}" },
+  { name: "About.me", url: "https://about.me", checkPath: "/{username}" },
+  { name: "DeviantArt", url: "https://deviantart.com", checkPath: "/{username}" },
+  { name: "Behance", url: "https://behance.net", checkPath: "/{username}" },
+  { name: "Vimeo", url: "https://vimeo.com", checkPath: "/{username}" },
+  { name: "SoundCloud", url: "https://soundcloud.com", checkPath: "/{username}" },
+  { name: "Flickr", url: "https://flickr.com", checkPath: "/{username}" },
+  { name: "Steam", url: "https://steamcommunity.com", checkPath: "/id/{username}" },
 ];
 
 const USER_AGENT = "OSINT-Suite/1.0 (+https://osintsuite.com)";

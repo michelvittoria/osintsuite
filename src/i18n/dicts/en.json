@@ -272,7 +272,7 @@
   "moduleDesc.emailValidation": "Syntax, MX records, disposable and role-account detection.",
   "moduleDesc.breachCheck": "Check the address against known data breaches (HIBP).",
   "module.usernameEnum": "Username Enumeration",
-  "moduleDesc.usernameEnum": "Checks username existence across 7 platforms (GitHub, X, Instagram, LinkedIn, TikTok, YouTube, Reddit).",
+  "moduleDesc.usernameEnum": "Checks username existence across 21 platforms (GitHub, X, Instagram, LinkedIn, TikTok, YouTube, Reddit, Facebook, Pinterest, Twitch, Medium, GitLab, Bitbucket, Keybase, About.me, DeviantArt, Behance, Vimeo, SoundCloud, Flickr, Steam).",
   "nav.github": "GitHub",
   "nav.support": "Support",
   "footer.project": "Project",
