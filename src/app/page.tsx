@@ -183,6 +183,17 @@ export default function HomePage() {
                 </span>
               </p>
             )}
+            {!target.trim() && (
+              <p className="mt-2 text-xs mono text-muted-foreground/60">
+                <button
+                  type="button"
+                  onClick={() => setTarget("example.com")}
+                  className="text-primary hover:underline"
+                >
+                  {t("home.tryExample")}
+                </button>
+              </p>
+            )}
           </div>
 
           {error && (
@@ -215,14 +226,14 @@ export default function HomePage() {
         {/* Modules list */}
         <div className="mt-6 sm:mt-8 panel p-4 sm:p-5">
           <p className="label mb-3">{t("home.modules")}</p>
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-3 text-sm">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 gap-2 sm:gap-3 text-sm">
             {MODULES.map((m, i) => (
               <div
                 key={m.key}
                 className="group relative flex items-center gap-2 text-muted-foreground/80 hover:text-foreground transition-colors cursor-help"
               >
                 <m.Icon className="h-4 w-4 text-primary flex-shrink-0" />
-                <span className="mono truncate">{t(m.labelKey)}</span>
+                <span className="mono">{t(m.labelKey)}</span>
                 <div className="absolute left-0 top-full mt-1 z-50 hidden md:block w-64 sm:w-72 p-3 text-xs mono text-muted-foreground bg-card border border-border rounded shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-150 whitespace-normal">
                   {t(m.descKey)}
                 </div>

@@ -7,6 +7,7 @@
   "home.targetLabel": "TARGET — DOMAIN, IP OR EMAIL",
   "home.placeholder": "example.com, 8.8.8.8 or user@domain.com",
   "home.detected": "DETECTED:",
+  "home.tryExample": "Try example.com",
   "home.typeIp": "IPv4 ADDRESS",
   "home.typeEmail": "EMAIL",
   "home.typeDomain": "DOMAIN",
