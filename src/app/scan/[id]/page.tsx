@@ -293,9 +293,25 @@ export default function ScanPage() {
               {t("export.csv")}
             </a>
             <button
-              onClick={() => {
+              onClick={async () => {
                 if (job?.paymentStatus === "paid") {
-                  window.location.href = `/api/export/${jobId}?format=pdf`;
+                  try {
+                    const res = await fetch(`/api/export/${jobId}?format=pdf`, {
+                      credentials: "same-origin",
+                    });
+                    if (!res.ok) throw new Error("PDF download failed");
+                    const blob = await res.blob();
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = `${jobId}-scan.pdf`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    window.URL.revokeObjectURL(url);
+                  } catch {
+                    window.location.href = `/api/export/${jobId}?format=pdf`;
+                  }
                 } else {
                   setShowPdfPaywall(true);
                 }
