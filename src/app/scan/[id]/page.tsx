@@ -75,16 +75,60 @@ export default function ScanPage() {
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [checkoutError, setCheckoutError] = useState("");
 
-  // After returning from Stripe (?paid=1), auto-download the PDF.
+  // After returning from Stripe (?paid=1), confirm payment then download PDF.
   useEffect(() => {
     if (typeof window === "undefined") return;
     const url = new URL(window.location.href);
     if (url.searchParams.get("paid") === "1") {
       url.searchParams.delete("paid");
       window.history.replaceState({}, "", url.toString());
-      window.location.href = `/api/export/${jobId}?format=pdf`;
+      const sessionId = url.searchParams.get("session_id");
+      if (sessionId) {
+        confirmAndDownload(sessionId);
+      } else {
+        // Fallback: try direct download (may fail if webhook hasn't arrived)
+        window.location.href = `/api/export/${jobId}?format=pdf`;
+      }
     }
   }, [jobId]);
+
+  const confirmAndDownload = async (sessionId: string) => {
+    try {
+      const res = await fetch(`/api/checkout/confirm`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionId, jobId }),
+        credentials: "same-origin",
+      });
+      const data = await res.json();
+      if (!res.ok || data.paymentStatus !== "paid") {
+        // Payment not confirmed — fallback to direct download (will fail if webhook pending)
+        window.location.href = `/api/export/${jobId}?format=pdf`;
+        return;
+      }
+      // Download PDF via fetch (includes Origin header)
+      const pdfRes = await fetch(`/api/export/${jobId}?format=pdf`, {
+        credentials: "same-origin",
+      });
+      if (!pdfRes.ok) {
+        console.error("[pdf] Download failed:", pdfRes.status);
+        return;
+      }
+      const blob = await pdfRes.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${jobId}-scan.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+    } catch (e) {
+      console.error("[pdf] Download error:", e);
+      // Fallback
+      window.location.href = `/api/export/${jobId}?format=pdf`;
+    }
+  };
 
   const handleCheckout = async () => {
     setCheckoutLoading(true);
