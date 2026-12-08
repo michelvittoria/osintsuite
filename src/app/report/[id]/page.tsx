@@ -1,62 +1,36 @@
-"use client";
-
-import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
-import { Loader2, Printer, ArrowLeft } from "lucide-react";
+import { cookies } from "next/headers";
+import { getJob } from "@/lib/job-queue";
 import type { JobState, TargetType } from "@/lib/types";
-import { useTranslation } from "@/i18n";
+import { notFound } from "next/navigation";
+import { ArrowLeft, Printer } from "lucide-react";
+import { getDict } from "@/i18n";
 
-export default function ReportPage() {
-  const params = useParams();
-  const jobId = params.id as string;
-  const { t } = useTranslation();
-  const [job, setJob] = useState<JobState | null>(null);
-  const [error, setError] = useState("");
+const MODULES_BY_TYPE: Record<TargetType, string[]> = {
+  domain: ["dns","whois","ssl","http","ports","subdomains","ctLogs","securityTxt","robotsTxt","dnssec","emailSecurity","asnLookup","techFingerprint","cdnDetection","reverseIp","traceroute","wayback","axfr","emailHarvest"],
+  ip: ["dns","whois","ssl","http","ports","ipGeo","traceroute","reverseIp","cdnDetection","wayback"],
+  email: ["emailValidation","breachCheck"],
+  username: ["usernameEnum"],
+};
 
-  useEffect(() => {
-    let cancelled = false;
-    fetch(`/api/scan/${jobId}`, { credentials: "same-origin" })
-      .then((res) => {
-        if (!res.ok) throw new Error("not found");
-        return res.json();
-      })
-      .then((data) => {
-        if (!cancelled) setJob(data);
-      })
-      .catch(() => {
-        if (!cancelled) setError(t("error.notFound"));
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [jobId, t]);
+export default async function ReportPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  const jobId = id;
+  const cookieLocale = (await cookies()).get("NEXT_LOCALE")?.value;
+  const locale = cookieLocale === "en" || cookieLocale === "pt" ? cookieLocale : "pt";
+  const dict = await getDict(locale);
+  const t = (key: string) => dict[key] || key;
 
-  if (error) {
-    return (
-      <main className="min-h-screen flex items-center justify-center p-6">
-        <p className="text-destructive mono">{error}</p>
-      </main>
-    );
-  }
-
+  const job: JobState | null = await getJob(jobId);
   if (!job || !job.result) {
-    return (
-      <main className="min-h-screen flex items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </main>
-    );
+    notFound();
   }
 
   const r = job.result;
   const scannedAt = new Date(r.scannedAt).toLocaleString();
-
-  // Show only modules relevant to this target type.
-  const MODULES_BY_TYPE: Record<TargetType, string[]> = {
-    domain: ["dns","whois","ssl","http","ports","subdomains","ctLogs","securityTxt","robotsTxt","dnssec","emailSecurity","asnLookup","techFingerprint","cdnDetection","reverseIp","traceroute","wayback","axfr","emailHarvest"],
-    ip: ["dns","whois","ssl","http","ports","ipGeo","traceroute","reverseIp","cdnDetection","wayback"],
-    email: ["emailValidation","breachCheck"],
-    username: ["usernameEnum"],
-  };
   const relevantModules = MODULES_BY_TYPE[r.targetType] ?? Object.keys(r.modules);
 
   return (
@@ -80,7 +54,6 @@ export default function ReportPage() {
       </div>
 
       <article className="max-w-4xl mx-auto px-8 py-10 print:px-0 print:py-0">
-        {/* Header */}
         <header className="border-b-2 border-black pb-4 mb-6">
           <div className="flex items-baseline justify-between">
             <h1 className="text-2xl font-bold tracking-tight">OSINT SUITE</h1>
@@ -106,7 +79,6 @@ export default function ReportPage() {
           </div>
         </header>
 
-        {/* Modules */}
         <div className="space-y-6">
           {relevantModules.map((name) => {
             const data = r.modules[name as keyof typeof r.modules];
@@ -124,7 +96,6 @@ export default function ReportPage() {
           })}
         </div>
 
-        {/* Errors */}
         {Object.keys(r.errors).length > 0 && (
           <section className="mt-6 break-inside-avoid">
             <h2 className="text-sm font-bold uppercase tracking-wide border-b border-neutral-300 pb-1 mb-2">
