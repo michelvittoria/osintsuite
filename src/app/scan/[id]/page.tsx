@@ -71,109 +71,6 @@ export default function ScanPage() {
   const [job, setJob] = useState<JobState | null>(null);
   const [error, setError] = useState("");
   const [activeTab, setActiveTab] = useState<string>("dns");
-  const [showPdfPaywall, setShowPdfPaywall] = useState(false);
-  const [checkoutLoading, setCheckoutLoading] = useState(false);
-  const [checkoutError, setCheckoutError] = useState("");
-  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
-
-  // After returning from Stripe (?paid=1 or ?session_id=...), confirm payment then download PDF.
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const url = new URL(window.location.href);
-    const hasPaid = url.searchParams.get("paid") === "1";
-    const sessionId = url.searchParams.get("session_id");
-    if (hasPaid || sessionId) {
-      url.searchParams.delete("paid");
-      url.searchParams.delete("session_id");
-      window.history.replaceState({}, "", url.toString());
-      confirmAndDownload(sessionId || "");
-    }
-  }, [jobId]);
-
-  const downloadPdf = async () => {
-    const pdfRes = await fetch(`/api/export/${jobId}?format=pdf`, {
-      credentials: "same-origin",
-    });
-    if (!pdfRes.ok) {
-      console.error("[pdf] Download failed:", pdfRes.status);
-      return false;
-    }
-    const blob = await pdfRes.blob();
-    const url = window.URL.createObjectURL(blob);
-
-    // Show PDF inline on the page (works even with popup blockers).
-    setPdfUrl(url);
-
-    // Also trigger a file download.
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${jobId}-scan.pdf`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    return true;
-  };
-
-  const confirmAndDownload = async (sessionId: string) => {
-    try {
-      // Confirm payment synchronously (webhook may not have arrived yet).
-      if (sessionId) {
-        const confirmRes = await fetch(`/api/checkout/confirm`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ sessionId, jobId }),
-          credentials: "same-origin",
-        });
-        if (!confirmRes.ok) {
-          const errBody = await confirmRes.json().catch(() => ({}));
-          console.error("[pdf] Confirm failed:", confirmRes.status, errBody);
-          setCheckoutError(t("export.paywallError"));
-          return;
-        }
-      }
-
-      // Refresh local job state so paywall check sees paymentStatus === "paid".
-      // Retry a few times: the webhook may land slightly after the redirect.
-      for (let attempt = 0; attempt < 5; attempt++) {
-        const jobRes = await fetch(`/api/scan/${jobId}`, { credentials: "same-origin" });
-        if (jobRes.ok) {
-          const jobData = await jobRes.json();
-          setJob(jobData);
-          if (jobData.paymentStatus === "paid") {
-            await downloadPdf();
-            return;
-          }
-        }
-        await new Promise((r) => setTimeout(r, 1000));
-      }
-      console.error("[pdf] Payment not confirmed after retries");
-      setCheckoutError(t("export.paywallError"));
-    } catch (e) {
-      console.error("[pdf] Download error:", e);
-      setCheckoutError(t("export.paywallError"));
-    }
-  };
-
-  const handleCheckout = async () => {
-    setCheckoutLoading(true);
-    setCheckoutError("");
-    try {
-      const res = await fetch(`/api/checkout/${jobId}`, {
-        method: "POST",
-        credentials: "same-origin",
-      });
-      const data = await res.json();
-      if (!res.ok || !data.url) {
-        setCheckoutError(t("export.paywallError"));
-        return;
-      }
-      window.location.href = data.url;
-    } catch {
-      setCheckoutError(t("export.paywallError"));
-    } finally {
-      setCheckoutLoading(false);
-    }
-  };
 
   const handleStop = async () => {
     try {
@@ -308,30 +205,6 @@ export default function ScanPage() {
               <Download className="h-3.5 w-3.5" />
               {t("export.csv")}
             </a>
-            <button
-              onClick={async () => {
-                if (job?.paymentStatus === "paid") {
-                  await downloadPdf();
-                } else {
-                  setShowPdfPaywall(true);
-                }
-              }}
-              className="flex items-center justify-center gap-2 px-3 py-2 border border-border hover:border-primary/50 hover:bg-secondary rounded text-xs mono transition-colors flex-1 sm:flex-none"
-            >
-              <FileText className="h-3.5 w-3.5" />
-              {t("export.pdf")}
-            </button>
-          </div>
-        )}
-
-        {/* PDF viewer inline (shown after successful download) */}
-        {pdfUrl && (
-          <div className="mt-6 w-full max-w-4xl mx-auto border border-border rounded-lg overflow-hidden shadow-sm">
-            <iframe
-              className="w-full h-[600px] block"
-              title="PDF preview"
-              src={pdfUrl}
-            />
           </div>
         )}
 
@@ -426,36 +299,6 @@ export default function ScanPage() {
             setActiveTab={setActiveTab}
             moduleStatuses={job.modules}
           />
-        </div>
-      )}
-
-      {/* PDF Paywall Modal */}
-      {showPdfPaywall && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="bg-background border border-border rounded-lg p-6 max-w-sm w-full shadow-xl">
-            <h2 className="text-lg font-bold mb-2">{t("export.paywallTitle")}</h2>
-            <p className="text-sm text-muted-foreground mb-6 leading-relaxed">
-              {t("export.paywallBody")}
-            </p>
-            <div className="flex gap-3">
-              <button
-                onClick={() => setShowPdfPaywall(false)}
-                className="flex-1 px-4 py-2 border border-border rounded text-sm hover:bg-secondary transition-colors"
-              >
-                {t("export.paywallClose")}
-              </button>
-              <button
-                onClick={handleCheckout}
-                disabled={checkoutLoading}
-                className="flex-1 px-4 py-2 bg-primary text-primary-foreground rounded text-sm font-medium hover:shadow-[0_0_20px_hsl(var(--signal)/0.4)] transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {checkoutLoading ? t("export.paywallProcessing") : t("export.paywallBtn")}
-              </button>
-              {checkoutError && (
-                <span className="text-xs text-destructive mt-2 block">{checkoutError}</span>
-              )}
-            </div>
-          </div>
         </div>
       )}
     </main>
