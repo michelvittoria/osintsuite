@@ -108,6 +108,12 @@ export default function ScanPage() {
         window.location.href = `/api/export/${jobId}?format=pdf`;
         return;
       }
+      // Refresh local job state so paywall check sees paymentStatus === "paid"
+      const jobRes = await fetch(`/api/scan/${jobId}`, { credentials: "same-origin" });
+      if (jobRes.ok) {
+        const jobData = await jobRes.json();
+        setJob(jobData);
+      }
       // Download PDF via fetch (includes Origin header)
       const pdfRes = await fetch(`/api/export/${jobId}?format=pdf`, {
         credentials: "same-origin",
