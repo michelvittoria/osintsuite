@@ -75,14 +75,16 @@ export default function ScanPage() {
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [checkoutError, setCheckoutError] = useState("");
 
-  // After returning from Stripe (?paid=1), confirm payment then download PDF.
+  // After returning from Stripe (?paid=1 or ?session_id=...), confirm payment then download PDF.
   useEffect(() => {
     if (typeof window === "undefined") return;
     const url = new URL(window.location.href);
-    if (url.searchParams.get("paid") === "1") {
+    const hasPaid = url.searchParams.get("paid") === "1";
+    const sessionId = url.searchParams.get("session_id");
+    if (hasPaid || sessionId) {
       url.searchParams.delete("paid");
+      url.searchParams.delete("session_id");
       window.history.replaceState({}, "", url.toString());
-      const sessionId = url.searchParams.get("session_id");
       if (sessionId) {
         confirmAndDownload(sessionId);
       } else {
@@ -285,7 +287,13 @@ export default function ScanPage() {
               {t("export.csv")}
             </a>
             <button
-              onClick={() => setShowPdfPaywall(true)}
+              onClick={() => {
+                if (job?.paymentStatus === "paid") {
+                  window.location.href = `/api/export/${jobId}?format=pdf`;
+                } else {
+                  setShowPdfPaywall(true);
+                }
+              }}
               className="flex items-center justify-center gap-2 px-3 py-2 border border-border hover:border-primary/50 hover:bg-secondary rounded text-xs mono transition-colors flex-1 sm:flex-none"
             >
               <FileText className="h-3.5 w-3.5" />
