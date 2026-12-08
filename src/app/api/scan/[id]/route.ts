@@ -113,6 +113,7 @@ export async function GET(
     domain: job.domain,
     targetType: job.targetType,
     status: job.status,
+    paymentStatus: job.paymentStatus,
     modules: job.modules,
     result: sanitizeResult(job.result, job.targetType),
     error: job.error || null,
