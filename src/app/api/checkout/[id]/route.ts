@@ -56,7 +56,7 @@ export async function POST(
         domain: job.domain,
         targetType: job.targetType,
       },
-      success_url: `${process.env.NEXT_PUBLIC_APP_URL}/scan/${jobId}?paid=1&session_id={CHECKOUT_SESSION_ID}`,
+      success_url: `${process.env.NEXT_PUBLIC_APP_URL}/scan/${jobId}?paid=1&session_id={{CHECKOUT_SESSION_ID}}`,
       cancel_url: `${process.env.NEXT_PUBLIC_APP_URL}/scan/${jobId}`,
       customer_creation: "if_required",
     });

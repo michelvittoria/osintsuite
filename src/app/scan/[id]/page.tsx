@@ -85,56 +85,57 @@ export default function ScanPage() {
       url.searchParams.delete("paid");
       url.searchParams.delete("session_id");
       window.history.replaceState({}, "", url.toString());
-      if (sessionId) {
-        confirmAndDownload(sessionId);
-      } else {
-        // Fallback: try direct download (may fail if webhook hasn't arrived)
-        window.location.href = `/api/export/${jobId}?format=pdf`;
-      }
+      confirmAndDownload(sessionId || "");
     }
   }, [jobId]);
 
+  const downloadPdf = async () => {
+    const pdfRes = await fetch(`/api/export/${jobId}?format=pdf`, {
+      credentials: "same-origin",
+    });
+    if (!pdfRes.ok) {
+      console.error("[pdf] Download failed:", pdfRes.status);
+      return false;
+    }
+    const blob = await pdfRes.blob();
+    const url = window.URL.createObjectURL(blob);
+    
+    // Show PDF in new tab (in-browser preview)
+    window.open(url, "_blank");
+    
+    // Also trigger download
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${jobId}-scan.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.URL.revokeObjectURL(url);
+    return true;
+  };
+
   const confirmAndDownload = async (sessionId: string) => {
     try {
-      const res = await fetch(`/api/checkout/confirm`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sessionId, jobId }),
-        credentials: "same-origin",
-      });
-      const data = await res.json();
-      if (!res.ok || data.paymentStatus !== "paid") {
-        // Payment not confirmed — fallback to direct download (will fail if webhook pending)
-        window.location.href = `/api/export/${jobId}?format=pdf`;
-        return;
+      // Confirm payment synchronously (webhook may not have arrived yet).
+      if (sessionId) {
+        await fetch(`/api/checkout/confirm`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sessionId, jobId }),
+          credentials: "same-origin",
+        });
       }
-      // Refresh local job state so paywall check sees paymentStatus === "paid"
+      // Refresh local job state so paywall check sees paymentStatus === "paid".
       const jobRes = await fetch(`/api/scan/${jobId}`, { credentials: "same-origin" });
       if (jobRes.ok) {
         const jobData = await jobRes.json();
         setJob(jobData);
+        if (jobData.paymentStatus === "paid") {
+          await downloadPdf();
+        }
       }
-      // Download PDF via fetch (includes Origin header)
-      const pdfRes = await fetch(`/api/export/${jobId}?format=pdf`, {
-        credentials: "same-origin",
-      });
-      if (!pdfRes.ok) {
-        console.error("[pdf] Download failed:", pdfRes.status);
-        return;
-      }
-      const blob = await pdfRes.blob();
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${jobId}-scan.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      window.URL.revokeObjectURL(url);
     } catch (e) {
       console.error("[pdf] Download error:", e);
-      // Fallback
-      window.location.href = `/api/export/${jobId}?format=pdf`;
     }
   };
 
@@ -295,23 +296,7 @@ export default function ScanPage() {
             <button
               onClick={async () => {
                 if (job?.paymentStatus === "paid") {
-                  try {
-                    const res = await fetch(`/api/export/${jobId}?format=pdf`, {
-                      credentials: "same-origin",
-                    });
-                    if (!res.ok) throw new Error("PDF download failed");
-                    const blob = await res.blob();
-                    const url = window.URL.createObjectURL(blob);
-                    const a = document.createElement("a");
-                    a.href = url;
-                    a.download = `${jobId}-scan.pdf`;
-                    document.body.appendChild(a);
-                    a.click();
-                    document.body.removeChild(a);
-                    window.URL.revokeObjectURL(url);
-                  } catch {
-                    window.location.href = `/api/export/${jobId}?format=pdf`;
-                  }
+                  await downloadPdf();
                 } else {
                   setShowPdfPaywall(true);
                 }
