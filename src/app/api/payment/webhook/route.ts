@@ -34,12 +34,30 @@ export async function POST(req: NextRequest) {
     const stripe = getStripe();
     event = stripe.webhooks.constructEvent(bodyText, signature, webhookSecret);
   } catch (err) {
-    console.error("[payment] Webhook signature verification failed:", err instanceof Error ? err.message : err);
-    return NextResponse.json({ error: "Invalid signature" }, { status: 400 });
+    const msg = err instanceof Error ? err.message : String(err);
+    // Stripe v2 thin events ("Estilo da carga útil: Mínimo" no Dashboard)
+    // são rejeitadas por constructEvent. Verificamos a assinatura (já passou)
+    // e buscamos o evento completo via API da Stripe.
+    if (msg.includes("thin event notification")) {
+      try {
+        const parsed = JSON.parse(bodyText);
+        const eventId = parsed.id;
+        const stripe = getStripe();
+        event = await stripe.events.retrieve(eventId);
+      } catch (fetchErr) {
+        console.error("[payment] Failed to fetch v2 event:", fetchErr instanceof Error ? fetchErr.message : fetchErr);
+        return NextResponse.json({ error: "Invalid signature" }, { status: 400 });
+      }
+    } else {
+      console.error("[payment] Webhook signature verification failed:", msg);
+      return NextResponse.json({ error: "Invalid signature" }, { status: 400 });
+    }
   }
 
   // --- Handle checkout.session.completed ---
-  if (event.type === "checkout.session.completed") {
+  // v2 events podem vir com prefixo "v1." (ex: "v1.checkout.session.completed")
+  const eventType = (event.type || "").replace(/^v1\./, "");
+  if (eventType === "checkout.session.completed") {
     const session = event.data.object as any;
     const metadataJobId = session.metadata?.jobId;
 
