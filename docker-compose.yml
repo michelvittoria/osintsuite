@@ -3,8 +3,14 @@ services:
     build: .
     environment:
       - REDIS_URL=${REDIS_URL:?REDIS_URL obrigatório}
+      - REDIS_PASSWORD=${REDIS_PASSWORD:?REDIS_PASSWORD obrigatório}
       - NODE_ENV=production
       - APP_ORIGIN=${APP_ORIGIN}
+      - NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL}
+      - TRUSTED_PROXY_COUNT=${TRUSTED_PROXY_COUNT:-0}
+      - STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY}
+      - STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET}
+      - STRIPE_PRICE_ID=${STRIPE_PRICE_ID}
     depends_on:
       redis:
         condition: service_healthy
