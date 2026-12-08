@@ -41,7 +41,7 @@ export const KEYS = {
 };
 
 export const TTL = {
-  job: 3600, // 1h
+  job: 86400, // 24h (must outlive checkout flow)
   cache: 86400, // 24h
   rateLimit: 60, // 1min window
   dailyLimit: 86400, // 24h
