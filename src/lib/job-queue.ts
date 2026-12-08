@@ -24,7 +24,7 @@ export async function createJob(value: string, targetType: TargetType, ownerId?:
     targetType,
     status: "pending",
     modules: Object.fromEntries(modules.map((m) => [m, "pending"])),
-    paymentStatus: "free",
+    paymentStatus: "pending",
     ownerId,
     createdAt: now,
     updatedAt: now,

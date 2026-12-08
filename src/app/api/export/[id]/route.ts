@@ -35,10 +35,10 @@ export async function GET(
   // --- PDF with paywall ---
   if (format === "pdf") {
     // Paywall rules:
-    // - "free"  -> allow PDF (no payment required)
+    // - "free"  -> block PDF, show paywall (PDF always requires payment)
     // - "paid"  -> allow PDF
     // - "pending" -> block PDF, show paywall
-    if (job.paymentStatus === "pending") {
+    if (job.paymentStatus !== "paid") {
       return NextResponse.json(
         { paywall: true, message: "Download requires payment confirmation" },
         { status: 200 }

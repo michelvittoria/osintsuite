@@ -72,6 +72,40 @@ export default function ScanPage() {
   const [error, setError] = useState("");
   const [activeTab, setActiveTab] = useState<string>("dns");
   const [showPdfPaywall, setShowPdfPaywall] = useState(false);
+  const [checkoutLoading, setCheckoutLoading] = useState(false);
+  const [checkoutError, setCheckoutError] = useState("");
+
+  // After returning from Stripe (?paid=1), auto-download the PDF.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("paid") === "1") {
+      url.searchParams.delete("paid");
+      window.history.replaceState({}, "", url.toString());
+      window.location.href = `/api/export/${jobId}?format=pdf`;
+    }
+  }, [jobId]);
+
+  const handleCheckout = async () => {
+    setCheckoutLoading(true);
+    setCheckoutError("");
+    try {
+      const res = await fetch(`/api/checkout/${jobId}`, {
+        method: "POST",
+        credentials: "same-origin",
+      });
+      const data = await res.json();
+      if (!res.ok || !data.url) {
+        setCheckoutError(t("export.paywallError"));
+        return;
+      }
+      window.location.href = data.url;
+    } catch {
+      setCheckoutError(t("export.paywallError"));
+    } finally {
+      setCheckoutLoading(false);
+    }
+  };
 
   const handleStop = async () => {
     try {
@@ -326,26 +360,15 @@ export default function ScanPage() {
                 {t("export.paywallClose")}
               </button>
               <button
-                onClick={async () => {
-                  // Hook: confirmar pagamento (Stripe/MercadoPago futuro).
-                  // Por enquanto, marca como pago e baixa o PDF.
-                  try {
-                    await fetch(`/api/payment/${jobId}`, {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      credentials: "same-origin",
-                      body: JSON.stringify({ paymentStatus: "paid" }),
-                    });
-                    setShowPdfPaywall(false);
-                    window.location.href = `/api/export/${jobId}?format=pdf`;
-                  } catch {
-                    // Ignora — em produção, integrar com gateway.
-                  }
-                }}
-                className="flex-1 px-4 py-2 bg-primary text-primary-foreground rounded text-sm font-medium hover:shadow-[0_0_20px_hsl(var(--signal)/0.4)] transition-all"
+                onClick={handleCheckout}
+                disabled={checkoutLoading}
+                className="flex-1 px-4 py-2 bg-primary text-primary-foreground rounded text-sm font-medium hover:shadow-[0_0_20px_hsl(var(--signal)/0.4)] transition-all disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {t("export.paywallBtn")}
+                {checkoutLoading ? t("export.paywallProcessing") : t("export.paywallBtn")}
               </button>
+              {checkoutError && (
+                <span className="text-xs text-destructive mt-2 block">{checkoutError}</span>
+              )}
             </div>
           </div>
         </div>
