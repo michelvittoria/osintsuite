@@ -118,24 +118,39 @@ export default function ScanPage() {
     try {
       // Confirm payment synchronously (webhook may not have arrived yet).
       if (sessionId) {
-        await fetch(`/api/checkout/confirm`, {
+        const confirmRes = await fetch(`/api/checkout/confirm`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ sessionId, jobId }),
           credentials: "same-origin",
         });
-      }
-      // Refresh local job state so paywall check sees paymentStatus === "paid".
-      const jobRes = await fetch(`/api/scan/${jobId}`, { credentials: "same-origin" });
-      if (jobRes.ok) {
-        const jobData = await jobRes.json();
-        setJob(jobData);
-        if (jobData.paymentStatus === "paid") {
-          await downloadPdf();
+        if (!confirmRes.ok) {
+          const errBody = await confirmRes.json().catch(() => ({}));
+          console.error("[pdf] Confirm failed:", confirmRes.status, errBody);
+          setCheckoutError(t("export.paywallError"));
+          return;
         }
       }
+
+      // Refresh local job state so paywall check sees paymentStatus === "paid".
+      // Retry a few times: the webhook may land slightly after the redirect.
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const jobRes = await fetch(`/api/scan/${jobId}`, { credentials: "same-origin" });
+        if (jobRes.ok) {
+          const jobData = await jobRes.json();
+          setJob(jobData);
+          if (jobData.paymentStatus === "paid") {
+            await downloadPdf();
+            return;
+          }
+        }
+        await new Promise((r) => setTimeout(r, 1000));
+      }
+      console.error("[pdf] Payment not confirmed after retries");
+      setCheckoutError(t("export.paywallError"));
     } catch (e) {
       console.error("[pdf] Download error:", e);
+      setCheckoutError(t("export.paywallError"));
     }
   };
 
