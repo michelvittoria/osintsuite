@@ -74,6 +74,7 @@ export default function ScanPage() {
   const [showPdfPaywall, setShowPdfPaywall] = useState(false);
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [checkoutError, setCheckoutError] = useState("");
+  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
 
   // After returning from Stripe (?paid=1 or ?session_id=...), confirm payment then download PDF.
   useEffect(() => {
@@ -99,18 +100,17 @@ export default function ScanPage() {
     }
     const blob = await pdfRes.blob();
     const url = window.URL.createObjectURL(blob);
-    
-    // Show PDF in new tab (in-browser preview)
-    window.open(url, "_blank");
-    
-    // Also trigger download
+
+    // Show PDF inline on the page (works even with popup blockers).
+    setPdfUrl(url);
+
+    // Also trigger a file download.
     const a = document.createElement("a");
     a.href = url;
     a.download = `${jobId}-scan.pdf`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
-    window.URL.revokeObjectURL(url);
     return true;
   };
 
@@ -306,6 +306,17 @@ export default function ScanPage() {
               <FileText className="h-3.5 w-3.5" />
               {t("export.pdf")}
             </button>
+          </div>
+        )}
+
+        {/* PDF viewer inline (shown after successful download) */}
+        {pdfUrl && (
+          <div className="mt-6 w-full max-w-4xl mx-auto border border-border rounded-lg overflow-hidden shadow-sm">
+            <iframe
+              className="w-full h-[600px] block"
+              title="PDF preview"
+              src={pdfUrl}
+            />
           </div>
         )}
 
